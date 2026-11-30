@@ -1,0 +1,3625 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#07060f">
+<meta name="description" content="愿力觉醒系统 · 交互原型：愿力、信任、渡劫、分账">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='9' fill='%230b0918'/%3E%3Ccircle cx='16' cy='16' r='9' fill='none' stroke='%235fe3c0' stroke-width='2' stroke-dasharray='42 15'/%3E%3C/svg%3E">
+<title>愿力觉醒 · 交互原型</title>
+<style>
+/* ==========================================================================
+   1. 设计变量
+   ========================================================================== */
+:root{
+  --bg:#07060f;
+  --bg-1:#0b0918;
+  --bg-2:#100d20;
+  --ink:#e9f4f1;
+  --ink-2:#b9c8cc;
+  --muted:#8a9aa6;
+  --faint:#66727d;
+  --cyan:#5fe3c0;
+  --cyan-2:#9df6e2;
+  --violet:#8b7cff;
+  --gold:#e4be84;
+  --pink:#c86bff;
+  --danger:#ff8f7d;
+  --line:rgba(159,232,214,.13);
+  --line-2:rgba(159,232,214,.07);
+  --surface:rgba(20,18,38,.62);
+  --surface-2:rgba(30,26,54,.48);
+  --cyan-soft:rgba(95,227,192,.10);
+  --violet-soft:rgba(139,124,255,.12);
+  --gold-soft:rgba(228,190,132,.10);
+  --pink-soft:rgba(200,107,255,.10);
+  --danger-soft:rgba(255,143,125,.10);
+  --r-lg:20px;
+  --r-md:14px;
+  --r-sm:10px;
+  --font-sans:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;
+  --font-serif:"Songti SC","STSong","Noto Serif SC","Source Han Serif SC","SimSun",Georgia,serif;
+  --font-mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+  --shadow:0 34px 64px -44px rgba(0,0,0,.95), inset 0 1px 0 rgba(255,255,255,.055);
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html{-webkit-text-size-adjust:100%}
+body{
+  background:var(--bg);
+  color:var(--ink);
+  font-family:var(--font-sans);
+  font-size:14px;
+  line-height:1.7;
+  min-height:100vh;
+  -webkit-font-smoothing:antialiased;
+  overflow-x:hidden;
+}
+a{color:inherit;text-decoration:none}
+button,input,select{font-family:inherit;font-size:inherit;color:inherit}
+button{cursor:pointer;background:none;border:0}
+:focus-visible{outline:2px solid var(--cyan);outline-offset:2px}
+::selection{background:rgba(95,227,192,.28)}
+::-webkit-scrollbar{width:8px;height:8px}
+::-webkit-scrollbar-thumb{background:rgba(159,232,214,.16);border-radius:99px}
+::-webkit-scrollbar-track{background:transparent}
+
+/* ==========================================================================
+   2. 背景：星云 + 星尘
+   ========================================================================== */
+#stars{position:fixed;inset:0;width:100%;height:100%;z-index:0;pointer-events:none;opacity:.75}
+.aurora{position:fixed;inset:0;z-index:0;pointer-events:none;overflow:hidden}
+.aurora i{position:absolute;display:block;border-radius:50%;filter:blur(90px);opacity:.42;will-change:transform}
+.aurora .a1{width:560px;height:560px;left:-180px;top:-220px;background:radial-gradient(circle,#5b2a9e,transparent 68%);animation:drift1 46s ease-in-out infinite alternate}
+.aurora .a2{width:620px;height:620px;right:-220px;top:6%;background:radial-gradient(circle,#0d6d62,transparent 66%);animation:drift2 58s ease-in-out infinite alternate}
+.aurora .a3{width:520px;height:520px;left:26%;bottom:-260px;background:radial-gradient(circle,#3a1e6e,transparent 70%);animation:drift1 52s ease-in-out infinite alternate-reverse}
+.aurora .a4{width:380px;height:380px;right:12%;bottom:18%;background:radial-gradient(circle,#7a3a86,transparent 70%);opacity:.26;animation:drift2 64s ease-in-out infinite alternate}
+@keyframes drift1{to{transform:translate3d(70px,50px,0) scale(1.12)}}
+@keyframes drift2{to{transform:translate3d(-60px,70px,0) scale(1.08)}}
+body::after{
+  content:"";position:fixed;inset:0;z-index:0;pointer-events:none;
+  background:radial-gradient(ellipse at 50% -10%,transparent 0,rgba(7,6,15,.32) 55%,rgba(7,6,15,.86) 100%);
+}
+
+/* ==========================================================================
+   3. 壳：桌面侧栏 + 移动头部 / 底栏
+   ========================================================================== */
+.side{display:none}
+.main{position:relative;z-index:1;max-width:560px;margin:0 auto;padding:0 16px 118px}
+.view{padding-top:14px}
+
+.mhead{
+  position:sticky;top:0;z-index:40;
+  display:flex;align-items:center;gap:10px;
+  padding:10px 16px;margin:0 -16px;
+  background:linear-gradient(180deg,rgba(7,6,15,.9),rgba(7,6,15,.55) 70%,transparent);
+  backdrop-filter:blur(14px);
+  min-height:60px;
+}
+.mhead .back{
+  width:34px;height:34px;flex:none;display:grid;place-items:center;
+  border-radius:11px;border:1px solid var(--line);background:rgba(255,255,255,.035);color:var(--ink-2);
+}
+.mhead .back[hidden]{display:none}
+.mhead-t{min-width:0;flex:1}
+.mhead-t h1{
+  font-family:var(--font-serif);font-size:19px;font-weight:600;letter-spacing:.06em;
+  line-height:1.3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+}
+.mhead-t p{font-size:10.5px;color:var(--faint);letter-spacing:.04em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.lvl-chip{
+  flex:none;display:flex;align-items:center;gap:6px;
+  padding:5px 10px 5px 8px;border-radius:999px;
+  border:1px solid rgba(95,227,192,.28);background:rgba(95,227,192,.08);
+  font-size:11.5px;font-weight:650;color:var(--cyan);letter-spacing:.04em;
+}
+.lvl-chip .dot{width:5px;height:5px;border-radius:50%;background:var(--cyan);box-shadow:0 0 8px var(--cyan)}
+
+.tabbar{
+  position:fixed;left:50%;bottom:12px;transform:translateX(-50%);z-index:50;
+  width:calc(100% - 24px);max-width:440px;
+  display:grid;grid-template-columns:repeat(5,1fr);gap:2px;
+  padding:7px 8px;border-radius:20px;
+  border:1px solid rgba(159,232,214,.16);
+  background:rgba(13,11,26,.82);
+  backdrop-filter:blur(18px) saturate(160%);
+  box-shadow:0 20px 44px -20px #000, inset 0 1px 0 rgba(255,255,255,.05);
+  padding-bottom:calc(7px + env(safe-area-inset-bottom));
+}
+.tabbar a{
+  display:flex;flex-direction:column;align-items:center;gap:3px;
+  padding:6px 2px;border-radius:14px;color:var(--faint);
+  font-size:10px;letter-spacing:.02em;transition:.18s;
+}
+.tabbar a svg{width:20px;height:20px;stroke:currentColor;fill:none;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+.tabbar a.on{color:var(--cyan);background:rgba(95,227,192,.08)}
+.tabbar a.on svg{filter:drop-shadow(0 0 6px rgba(95,227,192,.5))}
+
+/* 桌面侧栏 */
+@media (min-width:1024px){
+  .side{
+    display:flex;flex-direction:column;gap:26px;
+    position:fixed;inset:0 auto 0 0;width:252px;z-index:30;
+    padding:26px 18px 20px;
+    border-right:1px solid var(--line-2);
+    background:linear-gradient(180deg,rgba(12,10,24,.86),rgba(8,7,16,.92));
+    backdrop-filter:blur(18px);
+  }
+  .brand{display:flex;align-items:center;gap:11px;padding:0 8px}
+  .brand-mark{
+    width:34px;height:34px;flex:none;border-radius:11px;position:relative;
+    background:linear-gradient(145deg,#0e6a5b,#5b2a9e 70%);
+    box-shadow:0 0 22px -4px rgba(95,227,192,.45), inset 0 0 0 1px rgba(255,255,255,.14);
+  }
+  .brand-mark::after{
+    content:"";position:absolute;inset:8px;border-radius:50%;
+    border:1.4px solid rgba(233,244,241,.9);border-bottom-color:transparent;border-right-color:transparent;
+    transform:rotate(-35deg);
+  }
+  .brand b{display:block;font-family:var(--font-serif);font-size:15px;letter-spacing:.12em;line-height:1.35}
+  .brand span{display:block;font-size:9.5px;color:var(--faint);letter-spacing:.2em;text-transform:uppercase}
+  .side nav{display:flex;flex-direction:column;gap:20px;overflow:auto;padding-right:2px}
+  .nav-group>p{font-size:9.5px;color:var(--faint);letter-spacing:.24em;text-transform:uppercase;padding:0 10px 7px}
+  .nav-group a{
+    display:flex;align-items:center;gap:10px;padding:9px 10px;border-radius:11px;
+    font-size:12.5px;color:var(--muted);transition:.16s;position:relative;
+  }
+  .nav-group a svg{width:17px;height:17px;stroke:currentColor;fill:none;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round;flex:none;opacity:.85}
+  .nav-group a:hover{color:var(--ink);background:rgba(255,255,255,.035)}
+  .nav-group a.on{color:var(--cyan);background:linear-gradient(90deg,rgba(95,227,192,.14),rgba(95,227,192,.03))}
+  .nav-group a.on::before{content:"";position:absolute;left:0;top:9px;bottom:9px;width:2px;border-radius:2px;background:var(--cyan);box-shadow:0 0 10px var(--cyan)}
+  .side-foot{margin-top:auto;padding:14px 10px 0;border-top:1px solid var(--line-2);font-size:10px;color:var(--faint);line-height:1.8}
+  .side-foot b{color:var(--ink-2);font-weight:600}
+  .main{max-width:1200px;margin-left:252px;padding:0 38px 70px}
+  .view{padding-top:10px}
+  .mhead{position:static;margin:0;padding:26px 0 6px;background:none;backdrop-filter:none;min-height:0}
+  .mhead .back{display:none}
+  .mhead-t h1{font-size:27px}
+  .mhead-t p{font-size:12px;margin-top:3px}
+  .tabbar{display:none}
+  .lvl-chip{padding:7px 13px;font-size:12px}
+}
+@media (min-width:1280px){
+  .side{width:268px}
+  .main{margin-left:268px;padding:0 46px 80px}
+}
+
+/* ==========================================================================
+   4. 基础组件
+   ========================================================================== */
+.card{
+  position:relative;
+  background:linear-gradient(165deg,rgba(255,255,255,.062),rgba(255,255,255,.017));
+  border:1px solid var(--line);
+  border-radius:var(--r-lg);
+  box-shadow:var(--shadow);
+  backdrop-filter:blur(14px) saturate(135%);
+}
+.pad{padding:18px}
+.card.pad{padding:18px}
+.card.soft{background:linear-gradient(165deg,rgba(139,124,255,.07),rgba(255,255,255,.015))}
+.card.glow{border-color:rgba(95,227,192,.24);box-shadow:0 0 50px -22px rgba(95,227,192,.4),var(--shadow)}
+.card.edge::before{
+  content:"";position:absolute;inset:0 14px auto;height:1px;
+  background:linear-gradient(90deg,transparent,rgba(157,246,226,.4),transparent);
+  pointer-events:none;
+}
+.sec{margin-top:20px}
+.sec:first-child{margin-top:4px}
+.sec-h{display:flex;align-items:baseline;justify-content:space-between;gap:12px;margin:0 2px 10px}
+.sec-h h3{font-family:var(--font-serif);font-size:15px;font-weight:600;letter-spacing:.06em;display:flex;align-items:center;gap:8px}
+.sec-h h3::before{content:"";width:3px;height:13px;border-radius:2px;background:linear-gradient(180deg,var(--cyan),rgba(95,227,192,.1))}
+.sec-h .more{font-size:11px;color:var(--cyan);opacity:.9;display:flex;align-items:center;gap:3px;white-space:nowrap}
+.row{display:flex;align-items:center;gap:10px}
+.col{display:flex;flex-direction:column}
+.between{justify-content:space-between}
+.wrap{flex-wrap:wrap}
+.grow{flex:1;min-width:0}
+.muted{color:var(--muted)}
+.dim{color:var(--faint)}
+.small{font-size:12px}
+.tiny{font-size:10.5px}
+.mono{font-family:var(--font-mono);font-size:12px;letter-spacing:-.01em}
+.num{font-variant-numeric:tabular-nums;font-feature-settings:"tnum"}
+.center{text-align:center}
+.divider{height:1px;background:var(--line-2);margin:14px 0}
+.divider.dash{background:none;border-top:1px dashed rgba(159,232,214,.14)}
+
+.tag{
+  display:inline-flex;align-items:center;gap:4px;white-space:nowrap;
+  font-size:10px;line-height:1.6;font-weight:650;letter-spacing:.05em;
+  padding:2px 7px;border-radius:6px;
+  border:1px solid rgba(159,232,214,.18);background:rgba(159,232,214,.07);color:var(--ink-2);
+}
+.tag-cyan{color:var(--cyan);border-color:rgba(95,227,192,.3);background:var(--cyan-soft)}
+.tag-violet{color:#b3a7ff;border-color:rgba(139,124,255,.3);background:var(--violet-soft)}
+.tag-gold{color:var(--gold);border-color:rgba(228,190,132,.28);background:var(--gold-soft)}
+.tag-pink{color:#e2a9ff;border-color:rgba(200,107,255,.28);background:var(--pink-soft)}
+.tag-danger{color:var(--danger);border-color:rgba(255,143,125,.28);background:var(--danger-soft)}
+.tag-src{color:var(--cyan);border-color:rgba(95,227,192,.26);background:var(--cyan-soft)}
+.tag-dev{color:#b3a7ff;border-color:rgba(139,124,255,.26);background:var(--violet-soft)}
+.tag-diff{color:var(--gold);border-color:rgba(228,190,132,.26);background:var(--gold-soft)}
+
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{
+  font-size:11px;padding:3px 9px;border-radius:7px;
+  border:1px solid rgba(159,232,214,.14);background:rgba(255,255,255,.03);color:var(--ink-2);
+}
+.chip.on{color:var(--cyan);border-color:rgba(95,227,192,.4);background:var(--cyan-soft)}
+.chip.lock{color:var(--faint);border-style:dashed}
+
+.btn{
+  display:inline-flex;align-items:center;justify-content:center;gap:6px;
+  padding:9px 16px;border-radius:11px;font-size:12.5px;font-weight:600;letter-spacing:.02em;
+  border:1px solid rgba(159,232,214,.2);background:rgba(255,255,255,.04);color:var(--ink);
+  transition:.18s;
+}
+.btn:hover{border-color:rgba(159,232,214,.4);background:rgba(255,255,255,.07)}
+.btn:disabled,.btn.disabled{opacity:.66;cursor:not-allowed}
+.btn:disabled:hover,.btn.disabled:hover{border-color:rgba(159,232,214,.2);background:rgba(255,255,255,.04)}
+.btn-primary{
+  background:linear-gradient(135deg,#5fe3c0,#3fb7a6);
+  border-color:transparent;color:#04231d;
+  box-shadow:0 10px 24px -12px rgba(95,227,192,.75);
+}
+.btn-primary:hover{background:linear-gradient(135deg,#7cf0d3,#4ac9b4);box-shadow:0 12px 30px -12px rgba(95,227,192,.9)}
+.btn-ghost{background:transparent;border-color:rgba(159,232,214,.16);color:var(--ink-2)}
+.btn-sm{padding:5px 11px;border-radius:8px;font-size:11px}
+.btn-block{width:100%}
+.btn-violet{background:linear-gradient(135deg,#8b7cff,#6a55e0);color:#0b0820;border-color:transparent}
+
+.input{
+  width:100%;padding:9px 12px;border-radius:10px;
+  border:1px solid rgba(159,232,214,.16);background:rgba(6,5,14,.55);
+  color:var(--ink);font-size:14px;font-variant-numeric:tabular-nums;
+  transition:.16s;
+}
+.input:focus{outline:none;border-color:rgba(95,227,192,.55);box-shadow:0 0 0 3px rgba(95,227,192,.1)}
+.input::-webkit-outer-spin-button,.input::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
+select.input{appearance:none;background-image:linear-gradient(45deg,transparent 50%,var(--muted) 50%),linear-gradient(135deg,var(--muted) 50%,transparent 50%);background-position:calc(100% - 16px) 50%,calc(100% - 11px) 50%;background-size:5px 5px,5px 5px;background-repeat:no-repeat}
+label.lbl{display:block;font-size:10.5px;color:var(--faint);letter-spacing:.05em;margin-bottom:5px}
+
+.bar-track{height:5px;border-radius:99px;background:rgba(255,255,255,.07);overflow:hidden}
+.bar-fill{height:100%;border-radius:99px;background:linear-gradient(90deg,#3fb7a6,#5fe3c0);transition:width .5s cubic-bezier(.2,.7,.3,1)}
+.bar-fill.violet{background:linear-gradient(90deg,#6a55e0,#8b7cff)}
+.bar-fill.gold{background:linear-gradient(90deg,#b98d4e,#e4be84)}
+.bar-fill.danger{background:linear-gradient(90deg,#c0564a,#ff8f7d)}
+
+.ring{position:relative;width:88px;height:88px;flex:none}
+.ring svg{width:100%;height:100%;transform:rotate(-90deg)}
+.ring .rv{position:absolute;inset:0;display:grid;place-items:center;text-align:center;line-height:1.2}
+.ring .rv b{font-size:20px;font-weight:700;letter-spacing:.02em}
+.ring .rv span{font-size:8.5px;color:var(--faint);letter-spacing:.14em;display:block;margin-top:2px}
+
+.metric{padding:12px 13px;border-radius:var(--r-md);border:1px solid var(--line-2);background:rgba(255,255,255,.028)}
+.metric span{display:block;font-size:10px;color:var(--faint);letter-spacing:.06em;margin-bottom:3px}
+.metric b{font-size:21px;font-weight:650;letter-spacing:-.01em;line-height:1.25;font-variant-numeric:tabular-nums;display:block}
+.metric b em{font-style:normal;font-size:10.5px;color:var(--muted);font-weight:500;margin-left:3px;letter-spacing:0}
+.metric i{display:block;font-style:normal;font-size:10px;color:var(--faint);margin-top:3px}
+
+.note{
+  font-size:11.5px;line-height:1.85;color:var(--muted);
+  border-left:2px solid rgba(95,227,192,.22);padding-left:11px;
+}
+.note b{color:var(--ink-2);font-weight:600}
+.note.gold{border-left-color:rgba(228,190,132,.3)}
+.note.danger{border-left-color:rgba(255,143,125,.35)}
+
+.tbl-wrap{overflow-x:auto;border:1px solid var(--line-2);border-radius:var(--r-md);background:rgba(8,7,17,.4)}
+table{width:100%;border-collapse:collapse;font-size:12px;min-width:440px}
+th{
+  text-align:left;font-weight:600;font-size:10px;color:var(--faint);letter-spacing:.08em;
+  padding:9px 12px;background:rgba(255,255,255,.025);border-bottom:1px solid var(--line-2);
+  white-space:nowrap;
+}
+td{padding:10px 12px;border-bottom:1px solid rgba(159,232,214,.055);vertical-align:top;color:var(--ink-2);font-size:12px}
+tr:last-child td{border-bottom:0}
+td b{color:var(--ink);font-weight:600}
+td .mono{font-size:11.5px;color:var(--ink-2)}
+
+/* 分段控件 */
+.seg{display:flex;gap:3px;padding:3px;border-radius:10px;background:rgba(255,255,255,.04);border:1px solid var(--line-2)}
+.seg button{flex:1;padding:6px 8px;border-radius:7px;font-size:11px;color:var(--muted);white-space:nowrap;transition:.16s}
+.seg button.on{background:rgba(95,227,192,.14);color:var(--cyan);font-weight:650;box-shadow:inset 0 0 0 1px rgba(95,227,192,.22)}
+
+/* 开关 */
+.switch{
+  position:relative;width:42px;height:24px;flex:none;border-radius:99px;
+  background:rgba(255,255,255,.1);border:1px solid var(--line);transition:.2s;
+}
+.switch::after{
+  content:"";position:absolute;top:2px;left:2px;width:18px;height:18px;border-radius:50%;
+  background:#c9d6d3;transition:.2s;
+}
+.switch.on{background:rgba(95,227,192,.28);border-color:rgba(95,227,192,.5)}
+.switch.on::after{left:20px;background:var(--cyan-2);box-shadow:0 0 10px rgba(95,227,192,.8)}
+
+/* 提示 / 弹层 */
+.toast{
+  position:fixed;left:50%;bottom:94px;transform:translate(-50%,14px);z-index:90;
+  max-width:min(420px,calc(100% - 40px));
+  padding:11px 16px;border-radius:12px;
+  border:1px solid rgba(95,227,192,.32);background:rgba(10,26,24,.94);
+  color:var(--cyan-2);font-size:12.5px;line-height:1.5;text-align:center;
+  box-shadow:0 18px 50px -18px #000,0 0 30px -12px rgba(95,227,192,.6);
+  opacity:0;pointer-events:none;transition:.28s cubic-bezier(.2,.8,.3,1);
+}
+.toast.show{opacity:1;transform:translate(-50%,0)}
+@media (min-width:1024px){.toast{bottom:32px}}
+
+.sheet-wrap{position:fixed;inset:0;z-index:80;display:flex;align-items:flex-end;justify-content:center}
+.sheet-wrap[hidden]{display:none}
+.sheet-bg{position:absolute;inset:0;background:rgba(4,3,10,.66);backdrop-filter:blur(4px)}
+.sheet{
+  position:relative;width:100%;max-width:520px;margin:0 12px;
+  border-radius:22px 22px 0 0;border:1px solid var(--line);border-bottom:0;
+  background:linear-gradient(180deg,#161230,#0b0918);
+  padding:20px 20px calc(20px + env(safe-area-inset-bottom));
+  box-shadow:0 -30px 60px -30px #000;
+  animation:sheetUp .3s cubic-bezier(.2,.8,.3,1);
+}
+@keyframes sheetUp{from{transform:translateY(30px);opacity:.5}to{transform:none;opacity:1}}
+.sheet h4{font-family:var(--font-serif);font-size:16px;font-weight:600;letter-spacing:.05em;margin-bottom:4px}
+.sheet p{font-size:12px;color:var(--muted);line-height:1.8}
+.sheet .acts{display:flex;gap:8px;margin-top:18px}
+.sheet .acts .btn{flex:1}
+
+/* ==========================================================================
+   5. 页面：通用头部 / 指标
+   ========================================================================== */
+.page-intro{margin:4px 2px 2px;font-size:12.5px;color:var(--muted);line-height:1.75;max-width:78ch}
+.page-intro b{color:var(--ink-2);font-weight:600}
+
+.hero{
+  position:relative;overflow:hidden;
+  padding:20px 18px;
+  border-radius:24px;
+  border:1px solid rgba(159,232,214,.16);
+  background:
+    radial-gradient(120% 100% at 8% 0%,rgba(95,227,192,.14),transparent 56%),
+    radial-gradient(110% 120% at 100% 10%,rgba(91,42,158,.42),transparent 62%),
+    linear-gradient(160deg,#100d24,#090814);
+  box-shadow:var(--shadow);
+}
+.hero::after{
+  content:"";position:absolute;right:-70px;bottom:-110px;width:260px;height:260px;border-radius:50%;
+  border:1px solid rgba(159,232,214,.14);
+  background:radial-gradient(circle,rgba(95,227,192,.12),transparent 62%);
+  pointer-events:none;
+}
+.hero::before{
+  content:"";position:absolute;right:-10px;top:-40px;width:180px;height:180px;border-radius:50%;
+  border:1px solid rgba(139,124,255,.18);pointer-events:none;
+}
+.hero .eyebrow{display:flex;align-items:center;gap:7px;font-size:10px;letter-spacing:.16em;color:rgba(157,246,226,.72);text-transform:uppercase}
+.hero .eyebrow i{width:22px;height:1px;background:linear-gradient(90deg,var(--cyan),transparent);display:block}
+.hero h2{font-family:var(--font-serif);font-size:26px;font-weight:600;letter-spacing:.08em;line-height:1.35;margin-top:8px}
+.hero .sub{font-size:11.5px;color:rgba(185,200,204,.8);margin-top:3px;letter-spacing:.03em}
+.hero .sub b{color:var(--cyan);font-weight:600}
+
+.lvl-hero{display:flex;align-items:center;gap:16px;margin-top:16px;position:relative;z-index:1}
+.lvl-hero .lgrow{flex:1;min-width:0}
+.lvl-hero .code{font-size:10px;color:var(--faint);letter-spacing:.2em}
+.lvl-hero .nm{font-family:var(--font-serif);font-size:20px;font-weight:600;letter-spacing:.05em;margin-top:1px}
+.lvl-hero .st{display:flex;gap:6px;margin-top:6px;flex-wrap:wrap}
+
+.stat-strip{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:16px;position:relative;z-index:1}
+.stat-strip .s{padding:11px 12px;border-radius:13px;border:1px solid rgba(159,232,214,.12);background:rgba(6,5,14,.4)}
+.stat-strip .s span{display:block;font-size:9.5px;color:var(--faint);letter-spacing:.08em}
+.stat-strip .s b{display:block;font-size:19px;font-weight:650;margin-top:1px;font-variant-numeric:tabular-nums;letter-spacing:-.01em}
+.stat-strip .s b em{font-style:normal;font-size:10px;color:var(--muted);font-weight:500;margin-left:2px}
+.stat-strip .s i{display:block;font-style:normal;font-size:9.5px;color:var(--faint);margin-top:2px}
+
+/* 进度条组 */
+.prog-row{padding:8px 0;border-bottom:1px dashed rgba(159,232,214,.08)}
+.prog-row:last-child{border-bottom:0;padding-bottom:0}
+.prog-row .top{display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin-bottom:5px}
+.prog-row .top span{font-size:11px;color:var(--muted)}
+.prog-row .top b{font-size:11.5px;font-weight:600;font-variant-numeric:tabular-nums;color:var(--ink-2)}
+.prog-row .top b.ok{color:var(--cyan)}
+.prog-row .top b.no{color:var(--gold)}
+
+/* 快捷入口 */
+.quick{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.quick a{
+  display:flex;flex-direction:column;align-items:center;gap:7px;
+  padding:13px 4px 11px;border-radius:15px;
+  border:1px solid var(--line-2);background:linear-gradient(165deg,rgba(255,255,255,.05),rgba(255,255,255,.012));
+  font-size:10.5px;color:var(--ink-2);letter-spacing:.02em;transition:.18s;
+}
+.quick a:hover{border-color:rgba(95,227,192,.32);background:rgba(95,227,192,.06);transform:translateY(-1px)}
+.quick a svg{width:21px;height:21px;stroke:var(--cyan);fill:none;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round;opacity:.9}
+.quick a.alt svg{stroke:var(--violet)}
+@media (min-width:1024px){.quick{grid-template-columns:repeat(8,1fr)}}
+
+/* 列表行 */
+.lrow{display:flex;align-items:center;gap:12px;padding:12px 0;border-bottom:1px solid rgba(159,232,214,.06)}
+.lrow:last-child{border-bottom:0;padding-bottom:0}
+.lrow:first-child{padding-top:0}
+.lrow .ico{
+  width:34px;height:34px;flex:none;border-radius:10px;display:grid;place-items:center;
+  border:1px solid rgba(95,227,192,.18);background:rgba(95,227,192,.07);
+}
+.lrow .ico svg{width:17px;height:17px;stroke:var(--cyan);fill:none;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+.lrow .ico.violet{border-color:rgba(139,124,255,.24);background:rgba(139,124,255,.09)}
+.lrow .ico.violet svg{stroke:#a99cff}
+.lrow .ico.gold{border-color:rgba(228,190,132,.22);background:rgba(228,190,132,.07)}
+.lrow .ico.gold svg{stroke:var(--gold)}
+.lrow .nm{font-size:12.5px;color:var(--ink);line-height:1.45}
+.lrow .nm i{display:block;font-style:normal;font-size:10.5px;color:var(--faint);margin-top:1px}
+.lrow .val{font-size:12px;color:var(--muted);white-space:nowrap;font-variant-numeric:tabular-nums;text-align:right}
+.lrow .val b{color:var(--ink);font-weight:600}
+.lrow .val em{display:block;font-style:normal;font-size:10px;color:var(--faint)}
+
+/* ==========================================================================
+   6. 页面：成长阶梯
+   ========================================================================== */
+.ladder-grid{display:grid;gap:12px}
+.levels-card{padding:8px}
+.stage-band{
+  display:flex;align-items:center;justify-content:space-between;
+  padding:6px 12px;margin-top:4px;border-radius:8px;
+  font-size:9.5px;font-weight:650;letter-spacing:.18em;
+  color:rgba(233,244,241,.72);
+}
+.stage-band:first-child{margin-top:0}
+.stage-band.b1{background:linear-gradient(90deg,rgba(95,227,192,.16),transparent)}
+.stage-band.b2{background:linear-gradient(90deg,rgba(139,124,255,.18),transparent)}
+.stage-band.b3{background:linear-gradient(90deg,rgba(228,190,132,.16),transparent)}
+.stage-band.b4{background:linear-gradient(90deg,rgba(200,107,255,.16),transparent)}
+.stage-band span:last-child{font-size:9px;letter-spacing:.08em;opacity:.55;font-weight:500}
+.lv-item{
+  display:flex;align-items:center;gap:10px;width:100%;text-align:left;
+  padding:8px 12px;border-radius:9px;transition:.15s;position:relative;
+}
+.lv-item:hover{background:rgba(255,255,255,.04)}
+.lv-item.on{background:linear-gradient(90deg,rgba(95,227,192,.16),rgba(95,227,192,.03))}
+.lv-item.on::before{content:"";position:absolute;left:0;top:7px;bottom:7px;width:2px;border-radius:2px;background:var(--cyan);box-shadow:0 0 9px var(--cyan)}
+.lv-item .code{
+  flex:none;min-width:30px;text-align:center;font-size:10px;font-weight:700;letter-spacing:.04em;
+  color:var(--cyan);border:1px solid rgba(95,227,192,.24);background:rgba(6,5,14,.55);
+  border-radius:5px;padding:1px 4px;font-variant-numeric:tabular-nums;
+}
+.lv-item .nm{flex:1;font-size:12px;color:var(--ink-2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.lv-item.on .nm{color:var(--cyan);font-weight:600}
+.lv-item .lock{font-size:9px;color:var(--faint);border:1px solid var(--line-2);border-radius:4px;padding:0 4px;line-height:1.6}
+.lv-detail{padding:18px}
+.lv-detail .d-code{font-size:10px;letter-spacing:.2em;color:var(--cyan);opacity:.8}
+.lv-detail .d-nm{font-family:var(--font-serif);font-size:22px;font-weight:600;letter-spacing:.06em;margin-top:3px}
+.lv-detail .d-cond{font-size:11px;color:var(--faint);margin-top:2px}
+.cond-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:7px;margin:14px 0 4px}
+.cond{padding:9px 11px;border-radius:10px;border:1px solid var(--line-2);background:rgba(255,255,255,.026)}
+.cond > span{display:block;font-size:9.5px;color:var(--faint);letter-spacing:.04em}
+.cond b .u{display:inline;font-size:9.5px;color:var(--faint);font-weight:500;margin-left:1px}
+.cond b{font-size:15px;font-weight:650;font-variant-numeric:tabular-nums;letter-spacing:-.01em}
+.cond b.na{color:var(--faint);font-size:12px;font-weight:500}
+.cond b .u{font-size:9.5px;color:var(--faint);font-weight:500;margin-left:1px}
+.lv-detail .unlock-t{font-size:10px;letter-spacing:.12em;color:var(--faint);margin:14px 0 7px}
+
+.sim-grid{display:grid;grid-template-columns:1fr 1fr;gap:9px}
+.sim-result{
+  margin-top:12px;padding:15px 16px;border-radius:14px;
+  border:1px solid rgba(95,227,192,.22);
+  background:
+    radial-gradient(140% 120% at 0% 0%,rgba(95,227,192,.16),transparent 60%),
+    linear-gradient(160deg,#0f1c1c,#0a0918);
+}
+.sim-result .lb{font-size:9.5px;letter-spacing:.14em;color:rgba(157,246,226,.65)}
+.sim-result .big{display:flex;align-items:baseline;gap:9px;margin-top:2px}
+.sim-result .big b{font-family:var(--font-serif);font-size:30px;font-weight:600;letter-spacing:.04em;color:var(--cyan-2);line-height:1.2}
+.sim-result .big span{font-size:12.5px;color:var(--ink-2)}
+.sim-result .un{font-size:11px;color:var(--muted);margin-top:5px;line-height:1.6}
+.gap-list{margin-top:10px;display:grid;gap:2px}
+.gap-line{display:flex;justify-content:space-between;gap:10px;font-size:11px;padding:4px 0;border-bottom:1px dashed rgba(159,232,214,.08)}
+.gap-line:last-child{border-bottom:0}
+.gap-line span{color:var(--muted)}
+.gap-line b{color:var(--gold);font-weight:600;font-variant-numeric:tabular-nums}
+.gap-line b.ok{color:var(--cyan)}
+.gap-line b.zero{color:var(--faint);font-weight:500}
+
+@media (min-width:1024px){
+  .ladder-grid{grid-template-columns:300px 1fr;gap:16px;align-items:start}
+  .lv-detail{padding:24px}
+  .lv-detail .d-nm{font-size:27px}
+  .cond-grid{grid-template-columns:repeat(4,1fr)}
+  .sim-grid{grid-template-columns:repeat(4,1fr)}
+}
+@media (max-width:1023px){
+  .levels-card{display:flex;gap:6px;overflow-x:auto;padding:6px;scrollbar-width:none}
+  .levels-card::-webkit-scrollbar{display:none}
+  .stage-band{display:none}
+  .lv-item{flex:none;width:auto;padding:7px 10px;border:1px solid var(--line-2);background:rgba(255,255,255,.025)}
+  .lv-item .nm{max-width:72px}
+  .lv-item.on{border-color:rgba(95,227,192,.4)}
+  .lv-item.on::before{display:none}
+  .lv-item .lock{display:none}
+}
+
+/* ==========================================================================
+   7. 页面：任务 / 商城
+   ========================================================================== */
+.task-card{padding:14px 15px;margin-bottom:9px}
+.task-card:last-child{margin-bottom:0}
+.task-top{display:flex;align-items:flex-start;justify-content:space-between;gap:10px}
+.task-top h4{font-size:13.5px;font-weight:600;letter-spacing:.01em;line-height:1.5}
+.task-meta{display:flex;flex-wrap:wrap;gap:5px;margin-top:7px}
+.task-foot{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:11px;padding-top:10px;border-top:1px dashed rgba(159,232,214,.1)}
+.task-reward{font-size:11px;color:var(--faint)}
+.task-reward b{color:var(--gold);font-size:14px;font-weight:650;font-variant-numeric:tabular-nums}
+.task-reward em{font-style:normal;color:var(--muted)}
+.quality-pick{display:flex;gap:4px}
+.quality-pick button{font-size:10px;padding:3px 7px;border-radius:6px;border:1px solid var(--line-2);color:var(--muted)}
+.quality-pick button.on{border-color:rgba(95,227,192,.38);background:var(--cyan-soft);color:var(--cyan)}
+
+.goods-grid{display:grid;grid-template-columns:1fr 1fr;gap:9px}
+.goods{padding:13px;display:flex;flex-direction:column;gap:8px}
+.goods .ico{
+  width:36px;height:36px;border-radius:11px;display:grid;place-items:center;
+  border:1px solid rgba(159,232,214,.16);background:rgba(95,227,192,.07);
+}
+.goods .ico svg{width:18px;height:18px;stroke:var(--cyan);fill:none;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
+.goods h4{font-size:12.5px;font-weight:600;line-height:1.4}
+.goods p{font-size:10.5px;color:var(--faint);line-height:1.6;flex:1}
+.goods .price{display:flex;align-items:baseline;justify-content:space-between;gap:6px}
+.goods .price b{color:var(--gold);font-size:15px;font-weight:650;font-variant-numeric:tabular-nums}
+.goods .price b em{font-size:9.5px;color:var(--faint);font-weight:500;margin-left:2px;font-style:normal}
+.goods.locked{opacity:.62}
+@media (min-width:1024px){.goods-grid{grid-template-columns:repeat(3,1fr)}}
+
+/* ==========================================================================
+   8. 页面：渡劫
+   ========================================================================== */
+.trials{position:relative;padding-left:22px}
+.trials::before{content:"";position:absolute;left:6px;top:10px;bottom:14px;width:1px;background:linear-gradient(180deg,rgba(95,227,192,.5),rgba(139,124,255,.28),rgba(159,232,214,.05))}
+.trial{position:relative;padding:0 0 16px}
+.trial:last-child{padding-bottom:0}
+.trial::before{
+  content:"";position:absolute;left:-22px;top:5px;width:13px;height:13px;border-radius:50%;
+  background:#0b0918;border:1.5px solid rgba(159,232,214,.22);
+}
+.trial.done::before{background:var(--cyan);border-color:var(--cyan);box-shadow:0 0 12px rgba(95,227,192,.7)}
+.trial.current::before{background:#0b0918;border-color:var(--cyan);box-shadow:0 0 0 4px rgba(95,227,192,.12),0 0 14px rgba(95,227,192,.5)}
+.trial.lock::before{border-color:rgba(159,232,214,.16)}
+.trial-head{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}
+.trial-head h4{font-size:13.5px;font-weight:600;letter-spacing:.02em}
+.trial-head .arrow{font-size:10px;color:var(--faint);letter-spacing:.04em}
+.trial-body{margin-top:4px;font-size:12px;color:var(--muted);line-height:1.7}
+.trial-body b{color:var(--ink-2)}
+.trial .pills{display:flex;flex-wrap:wrap;gap:5px;margin-top:7px}
+.pill{font-size:10px;padding:2px 8px;border-radius:6px;border:1px solid var(--line-2);background:rgba(255,255,255,.03);color:var(--ink-2)}
+.pill.ok{color:var(--cyan);border-color:rgba(95,227,192,.26);background:var(--cyan-soft)}
+.pill.no{color:var(--gold);border-color:rgba(228,190,132,.24);background:var(--gold-soft)}
+.pill.dim{color:var(--faint)}
+
+.check-list{display:grid;gap:8px;margin-top:12px}
+.check{display:flex;align-items:center;gap:9px;font-size:12px;color:var(--muted)}
+.check .bx{
+  width:17px;height:17px;flex:none;border-radius:5px;display:grid;place-items:center;
+  border:1px solid rgba(159,232,214,.2);background:rgba(255,255,255,.03);
+}
+.check .bx svg{width:11px;height:11px;stroke:var(--cyan);fill:none;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round;opacity:0}
+.check.ok{color:var(--ink-2)}
+.check.ok .bx{background:var(--cyan-soft);border-color:rgba(95,227,192,.45)}
+.check.ok .bx svg{opacity:1}
+.check .need{margin-left:auto;font-size:10.5px;color:var(--faint)}
+
+/* ==========================================================================
+   9. 页面：智灵泉 / 生态
+   ========================================================================== */
+.spring-layer{padding:15px;margin-bottom:9px}
+.spring-layer .head{display:flex;align-items:center;gap:10px}
+.spring-layer .head .ico{
+  width:36px;height:36px;border-radius:11px;display:grid;place-items:center;flex:none;
+  border:1px solid rgba(95,227,192,.2);
+  background:radial-gradient(circle at 35% 30%,rgba(95,227,192,.22),rgba(95,227,192,.05));
+}
+.spring-layer .head .ico svg{width:18px;height:18px;stroke:var(--cyan-2);fill:none;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+.spring-layer:nth-child(2) .head .ico{border-color:rgba(139,124,255,.26);background:radial-gradient(circle at 35% 30%,rgba(139,124,255,.26),rgba(139,124,255,.05))}
+.spring-layer:nth-child(2) .head .ico svg{stroke:#b3a7ff}
+.spring-layer:nth-child(3) .head .ico{border-color:rgba(228,190,132,.26);background:radial-gradient(circle at 35% 30%,rgba(228,190,132,.24),rgba(228,190,132,.05))}
+.spring-layer:nth-child(3) .head .ico svg{stroke:var(--gold)}
+.spring-layer h4{font-size:13px;font-weight:600}
+.spring-layer .head p{font-size:10.5px;color:var(--faint)}
+.spring-layer .items{margin-top:10px;display:grid;gap:5px}
+.sitem{display:flex;align-items:center;gap:8px;font-size:11.5px;color:var(--ink-2);padding:4px 0}
+.sitem .dot{width:5px;height:5px;border-radius:50%;background:var(--cyan);flex:none;box-shadow:0 0 6px rgba(95,227,192,.6)}
+.sitem.lock{color:var(--faint)}
+.sitem.lock .dot{background:rgba(159,232,214,.2);box-shadow:none}
+.sitem .lv{margin-left:auto;font-size:9.5px;color:var(--faint);border:1px solid var(--line-2);border-radius:4px;padding:0 5px;white-space:nowrap}
+.sitem .lv.ok{color:var(--cyan);border-color:rgba(95,227,192,.24)}
+
+.flow{display:flex;gap:7px;overflow-x:auto;padding-bottom:2px;scrollbar-width:none}
+.flow::-webkit-scrollbar{display:none}
+.flow .fl{
+  flex:none;min-width:104px;padding:10px 11px;border-radius:12px;
+  border:1px solid var(--line-2);background:rgba(255,255,255,.028);position:relative;
+}
+.flow .fl b{display:block;font-size:11.5px;color:var(--ink);font-weight:600}
+.flow .fl span{display:block;font-size:9.5px;color:var(--faint);margin-top:2px;line-height:1.5}
+.flow .fl:not(:last-child)::after{
+  content:"";position:absolute;right:-6px;top:50%;width:5px;height:5px;
+  border-top:1px solid rgba(159,232,214,.3);border-right:1px solid rgba(159,232,214,.3);
+  transform:translateY(-50%) rotate(45deg);
+}
+.flow .fl:nth-child(odd){border-color:rgba(95,227,192,.16)}
+.flow .fl:nth-child(even){border-color:rgba(139,124,255,.18)}
+
+.valve{display:grid;grid-template-columns:repeat(3,1fr);gap:7px;margin-top:10px}
+.valve div{padding:9px 8px;border-radius:10px;border:1px solid var(--line-2);background:rgba(255,255,255,.026);text-align:center}
+.valve div span{display:block;font-size:9px;color:var(--faint);letter-spacing:.04em}
+.valve div b{display:block;font-size:11px;margin-top:2px;color:var(--ink-2)}
+.valve div b.ok{color:var(--cyan)}
+.valve div b.no{color:var(--danger)}
+.checker{display:grid;grid-template-columns:1fr auto 1fr;gap:7px;align-items:end;margin-top:10px}
+.checker .res{grid-column:1/-1;padding:10px 12px;border-radius:10px;font-size:11.5px;text-align:center;border:1px solid var(--line-2);background:rgba(255,255,255,.03)}
+.checker .res.ok{color:var(--cyan);border-color:rgba(95,227,192,.3);background:var(--cyan-soft)}
+.checker .res.no{color:var(--danger);border-color:rgba(255,143,125,.3);background:var(--danger-soft)}
+.checker .to{font-size:10px;color:var(--faint);padding-bottom:10px}
+
+/* ==========================================================================
+   10. 页面：舞台
+   ========================================================================== */
+.gate{display:grid;gap:11px;margin-top:4px}
+.gate-item .top{display:flex;justify-content:space-between;align-items:baseline;font-size:11.5px;margin-bottom:5px}
+.gate-item .top span{color:var(--muted)}
+.gate-item .top b{font-variant-numeric:tabular-nums;color:var(--ink-2);font-weight:600}
+.gate-item .top b.ok{color:var(--cyan)}
+.stage-preview{overflow:hidden;padding:0}
+.stage-cover{
+  position:relative;padding:20px 18px 16px;
+  background:
+    radial-gradient(120% 140% at 90% 0%,rgba(200,107,255,.28),transparent 58%),
+    radial-gradient(100% 120% at 0% 100%,rgba(95,227,192,.18),transparent 60%),
+    linear-gradient(150deg,#15102c,#0a0817);
+  border-bottom:1px solid var(--line);
+}
+.stage-cover h4{font-family:var(--font-serif);font-size:20px;font-weight:600;letter-spacing:.08em}
+.stage-cover p{font-size:10.5px;color:var(--muted);margin-top:2px}
+.stage-badges{display:flex;gap:5px;margin-top:9px;flex-wrap:wrap}
+.stage-stats{display:grid;grid-template-columns:repeat(3,1fr);gap:1px;background:var(--line-2);margin-top:0}
+.stage-stats div{background:#0b0918;padding:11px 12px}
+.stage-stats span{display:block;font-size:9.5px;color:var(--faint)}
+.stage-stats b{display:block;font-size:16px;font-weight:650;font-variant-numeric:tabular-nums;margin-top:1px}
+.members{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.avatar{
+  width:34px;height:34px;border-radius:11px;display:flex;align-items:center;justify-content:center;flex:none;
+  font-size:12px;font-weight:600;color:var(--ink);letter-spacing:.02em;
+  border:1px solid rgba(159,232,214,.16);
+  background:linear-gradient(150deg,rgba(95,227,192,.16),rgba(139,124,255,.14));
+}
+.avatar.sm{width:28px;height:28px;border-radius:9px;font-size:10.5px}
+.avatar.more{background:rgba(255,255,255,.04);color:var(--muted);font-size:10px;font-weight:500}
+
+/* ==========================================================================
+   11. 页面：收益 / 分账
+   ========================================================================== */
+.money-bar{display:flex;height:54px;border-radius:13px;overflow:hidden;border:1px solid var(--line);background:#0a0815}
+.money-seg{
+  display:flex;flex-direction:column;justify-content:center;align-items:center;
+  min-width:0;flex:0 0 auto;padding:0 6px;overflow:hidden;transition:width .45s cubic-bezier(.2,.7,.3,1);
+  line-height:1.35;
+}
+.money-seg b{font-size:12.5px;font-weight:680;font-variant-numeric:tabular-nums;letter-spacing:-.01em;white-space:nowrap}
+.money-seg.narrow{padding:0 2px}
+.money-seg span{font-size:9px;opacity:.8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+.seg-cost{background:#2c3140;color:#b6c0cd}
+.seg-fee{background:#6f5ce6;color:#0c0a18}
+.seg-do{background:#d2a06a;color:#1c1307}
+.seg-div{background:#45d6b4;color:#05231c}
+.legend{display:flex;flex-wrap:wrap;gap:6px 14px;margin-top:9px;font-size:9.5px;color:var(--faint)}
+.legend i{display:inline-block;width:8px;height:8px;border-radius:3px;margin-right:4px;vertical-align:-1px}
+.step-strip{display:grid;grid-template-columns:repeat(2,1fr);gap:6px;margin-top:12px}
+.step{padding:9px 11px;border-radius:10px;border:1px solid var(--line-2);background:rgba(255,255,255,.026)}
+.step em{display:block;font-style:normal;font-size:9.5px;color:var(--faint);letter-spacing:.03em}
+.step b{display:block;font-size:14.5px;font-weight:650;font-variant-numeric:tabular-nums;margin-top:1px}
+.step.hl{border-color:rgba(95,227,192,.22);background:var(--cyan-soft)}
+.step.hl b{color:var(--cyan)}
+.step:last-child{grid-column:1/-1}
+@media (min-width:1024px){.step-strip{grid-template-columns:repeat(5,1fr)}.step:last-child{grid-column:auto}}
+
+.pool{padding:0;overflow:hidden;margin-top:10px}
+.pools{display:grid;gap:10px;margin-top:0}
+.pool .tbl-wrap{border:0;background:transparent}
+.pool .gen-table{min-width:0}
+.pool .gen-table th,.pool .gen-table td{padding:6px 5px;font-size:10.5px}
+.pool .gen-table th{font-size:9px;background:transparent}
+@media (min-width:1024px){.pools{grid-template-columns:1fr 1fr}}
+.pool-top{padding:14px 16px;border-bottom:1px solid var(--line);position:relative}
+.pool-do .pool-top{background:linear-gradient(135deg,rgba(210,160,106,.16),rgba(210,160,106,.03))}
+.pool-div .pool-top{background:linear-gradient(135deg,rgba(69,214,180,.16),rgba(69,214,180,.02))}
+.pool-top h4{font-size:13px;font-weight:650;display:flex;align-items:center;justify-content:space-between;gap:8px}
+.pool-top h4 span{font-size:9px;font-weight:600;letter-spacing:.04em;padding:2px 7px;border-radius:99px;background:rgba(255,255,255,.08);color:var(--muted)}
+.pool-amt{font-family:var(--font-serif);font-size:26px;font-weight:600;letter-spacing:.02em;margin-top:3px;font-variant-numeric:tabular-nums}
+.pool-amt small{font-size:10px;font-family:var(--font-sans);font-weight:500;opacity:.6;margin-left:6px;letter-spacing:0}
+.pool-body{padding:10px 16px 14px}
+.p-row{display:grid;grid-template-columns:1fr 54px 78px;gap:8px;align-items:center;padding:8px 0;border-bottom:1px dashed rgba(159,232,214,.08);font-size:11.5px}
+.p-row:last-child{border-bottom:0}
+.p-row .n b{display:block;color:var(--ink-2);font-weight:600;font-size:11.5px;line-height:1.4}
+.p-row .n i{display:block;font-style:normal;font-size:9.5px;color:var(--faint);line-height:1.5}
+.p-row .r{text-align:right;font-size:10px;color:var(--faint);font-variant-numeric:tabular-nums}
+.p-row .v{text-align:right;font-size:12.5px;font-weight:650;font-variant-numeric:tabular-nums}
+.pool-do .p-row .v{color:var(--gold)}
+.pool-div .p-row .v{color:var(--cyan)}
+.pool-foot{margin-top:8px;padding-top:9px;border-top:1px solid var(--line-2);font-size:10px;color:var(--faint);line-height:1.75}
+.pool-foot b{color:var(--ink-2);font-weight:600}
+
+.gen-table td,.gen-table th{padding:7px 10px;font-size:11px}
+.gen-table tr.trunc td{background:rgba(228,190,132,.07)}
+.gen-table tr.trunc td:nth-child(4){color:var(--gold)}
+.gen-table tr.total td{border-top:1px solid var(--line);font-weight:650;color:var(--ink)}
+
+.plat-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}
+.pt{padding:12px 13px;border-radius:12px;border:1px solid var(--line-2);background:rgba(255,255,255,.028)}
+.pt span{display:block;font-size:9.5px;color:var(--faint);letter-spacing:.04em}
+.pt b{display:block;font-size:19px;font-weight:650;font-variant-numeric:tabular-nums;margin-top:2px}
+.pt i{display:block;font-style:normal;font-size:9.5px;color:var(--faint);margin-top:2px;line-height:1.5}
+.pt.sum{grid-column:1/-1;background:linear-gradient(135deg,rgba(95,227,192,.16),rgba(95,227,192,.03));border-color:rgba(95,227,192,.26)}
+.pt.sum b{color:var(--cyan-2);font-size:24px}
+
+.check-box{
+  margin-top:10px;padding:12px 14px;border-radius:12px;
+  border:1px solid var(--line-2);background:rgba(6,5,14,.42);
+  font-size:10.5px;line-height:2;color:var(--muted);overflow-x:auto;
+}
+.check-box b{color:var(--cyan);font-weight:600}
+.check-box .ln{white-space:nowrap;font-family:var(--font-mono);font-size:10px}
+
+.eta-box{margin-top:10px;padding:14px 15px;border-radius:14px;border:1px solid rgba(95,227,192,.18);background:linear-gradient(160deg,rgba(95,227,192,.08),rgba(255,255,255,.012))}
+.eta-head{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.eta-head b{font-size:12.5px;font-weight:650}
+.eta-formula{margin-top:9px;padding:9px 11px;border-radius:8px;border:1px solid rgba(95,227,192,.14);background:rgba(5,4,12,.5);font-family:var(--font-mono);font-size:10px;color:var(--cyan-2);line-height:1.7;overflow-x:auto}
+.eta-row{display:flex;justify-content:space-between;font-size:11px;padding:4px 0;border-bottom:1px dashed rgba(159,232,214,.08)}
+.eta-row:last-child{border-bottom:0}
+.eta-row b{font-variant-numeric:tabular-nums;color:var(--cyan)}
+.eta-row b.neg{color:var(--gold)}
+.eta-row b.big{font-size:14px}
+.range{width:100%;height:4px;border-radius:99px;appearance:none;background:linear-gradient(90deg,var(--cyan),rgba(139,124,255,.6));outline:none;margin:12px 0 4px}
+.range::-webkit-slider-thumb{appearance:none;width:16px;height:16px;border-radius:50%;background:#eafff9;border:2px solid var(--cyan);box-shadow:0 0 12px rgba(95,227,192,.8);cursor:pointer}
+.range::-moz-range-thumb{width:14px;height:14px;border-radius:50%;background:#eafff9;border:2px solid var(--cyan);cursor:pointer}
+
+.overlay-tbl table{min-width:0}
+.overlay-tbl td{font-size:11px}
+.overlay-tbl td small{display:block;font-size:9.5px;color:var(--faint);margin-top:1px}
+
+.old-words{background:linear-gradient(160deg,rgba(228,190,132,.08),rgba(255,255,255,.012));border-color:rgba(228,190,132,.18)}
+.old-words .tag{background:rgba(228,190,132,.1);color:var(--gold);border-color:rgba(228,190,132,.24)}
+
+/* ==========================================================================
+   12. 页面：总览 / 桌面看板
+   ========================================================================== */
+.dash{display:grid;gap:12px}
+.dash .span-12{grid-column:1/-1}
+@media (min-width:1024px){
+  .dash{grid-template-columns:repeat(12,1fr);gap:14px}
+  .dash .c4{grid-column:span 4}
+  .dash .c5{grid-column:span 5}
+  .dash .c6{grid-column:span 6}
+  .dash .c7{grid-column:span 7}
+  .dash .c8{grid-column:span 8}
+  .dash .c12{grid-column:span 12}
+}
+.profile{padding:18px}
+.profile .who{display:flex;align-items:center;gap:12px}
+.profile .who .avatar{width:46px;height:46px;border-radius:15px;font-size:16px}
+.profile .who b{display:block;font-family:var(--font-serif);font-size:17px;letter-spacing:.06em;font-weight:600}
+.profile .who span{display:block;font-size:10px;color:var(--faint);margin-top:1px}
+.metrics{display:grid;grid-template-columns:1fr 1fr;gap:7px;margin-top:14px}
+.metrics .metric b{font-size:19px}
+@media (min-width:1024px){.metrics{grid-template-columns:repeat(3,1fr)}}
+
+.chart{position:relative;margin-top:6px}
+.chart svg{display:block;width:100%;height:auto;overflow:visible}
+.chart .lg{display:flex;gap:14px;margin-top:6px;font-size:9.5px;color:var(--faint)}
+.chart .lg i{display:inline-block;width:14px;height:2px;border-radius:2px;vertical-align:2px;margin-right:4px}
+
+.trial-mini{display:grid;gap:0;margin-top:6px}
+.trial-mini .tm{display:flex;align-items:center;gap:9px;padding:7px 0;border-bottom:1px dashed rgba(159,232,214,.08);font-size:11px;color:var(--muted)}
+.trial-mini .tm:last-child{border-bottom:0}
+.trial-mini .tm .n{font-size:9px;font-weight:700;letter-spacing:.06em;color:var(--faint);width:26px;flex:none}
+.trial-mini .tm .nm{flex:1}
+.trial-mini .tm .st{font-size:9.5px}
+.trial-mini .tm.done .st{color:var(--cyan)}
+.trial-mini .tm.now .st{color:var(--gold)}
+.trial-mini .tm.lock .st{color:var(--faint)}
+
+.bars{display:grid;gap:7px;margin-top:9px}
+.bars .b{display:grid;grid-template-columns:62px 1fr 64px;gap:8px;align-items:center;font-size:10px}
+.bars .b span{color:var(--faint);white-space:nowrap}
+.bars .b i{font-style:normal;text-align:right;font-variant-numeric:tabular-nums;color:var(--ink-2)}
+
+.ledger .lrow{padding:8px 0}
+.ledger .lrow .nm{font-size:11.5px}
+.ledger .lrow .val b{font-size:11.5px}
+
+/* ==========================================================================
+   12b. 桌面端版式微调
+   ========================================================================== */
+@media (min-width:1024px){
+  .hero{
+    display:grid;
+    grid-template-columns:minmax(0,1.16fr) minmax(280px,.84fr);
+    grid-template-areas:"eyebrow stats" "id stats" "sub stats" "acts stats" "lvl stats";
+    column-gap:40px; align-items:start; align-content:start;
+    padding:28px 30px;
+  }
+  .hero .eyebrow{grid-area:eyebrow}
+  .hero .hero-id{grid-area:id;margin-top:16px}
+  .hero .hero-id h2{font-size:32px}
+  .hero .hero-acts{grid-area:acts}
+  .hero .avatar-def,.hero .avatar-img{border-radius:22px}
+  .hero .sub{grid-area:sub;font-size:12px}
+  .hero .lvl-hero{grid-area:lvl;margin-top:24px}
+  .hero .lvl-hero .nm{font-size:26px}
+  .hero .stat-strip{grid-area:stats;grid-template-columns:1fr;margin-top:0;align-self:center;gap:8px}
+  .hero .stat-strip .s{display:grid;grid-template-columns:1fr auto;column-gap:12px;padding:12px 16px}
+  .hero .stat-strip .s span{grid-column:1;grid-row:1;align-self:center}
+  .hero .stat-strip .s b{grid-column:2;grid-row:1;font-size:23px;text-align:right;line-height:1.2}
+  .hero .stat-strip .s i{grid-column:1/-1;grid-row:2;margin-top:1px}
+  .cta-row{justify-content:flex-start}
+  .cta-row .btn-primary{flex:0 1 300px}
+  .cta-row .btn-ghost{flex:0 0 auto}
+  .rev-params > div{max-width:320px}
+  .rev-param-card{max-width:880px}
+  .valve{grid-template-columns:repeat(6,1fr)}
+  .checker{max-width:780px}
+  .checker .res{max-width:none}
+  .spring-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;align-items:start}
+  .spring-grid .spring-layer{margin-bottom:0}
+}
+
+@media (min-width:1024px) and (max-width:1199px){
+  .dash .c4,.dash .c8,.dash .c7,.dash .c5,.dash .c12{grid-column:span 12}
+  .spring-grid{grid-template-columns:1fr 1fr}
+}
+
+/* ==========================================================================
+   13. 杂项
+   ========================================================================== */
+.foot{
+  margin:26px 2px 0;padding-top:16px;border-top:1px solid var(--line-2);
+  font-size:10px;color:var(--faint);line-height:1.9;
+}
+.foot b{color:var(--muted);font-weight:500}
+.empty{padding:26px 16px;text-align:center;font-size:11.5px;color:var(--faint)}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap}
+.i{width:16px;height:16px;flex:none;stroke:currentColor;fill:none;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+.i-lg{width:19px;height:19px}
+.reveal{animation:rise .34s cubic-bezier(.2,.7,.3,1) both}
+@keyframes rise{from{opacity:0;transform:translateY(7px)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){
+  *{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}
+}
+
+/* ==========================================================================
+   14. 项目 / 架构树 / 登录
+   ========================================================================== */
+.pgrid{display:grid;gap:10px}
+@media (min-width:1024px){.pgrid{grid-template-columns:1fr 1fr;gap:14px}}
+.pcard{display:block;padding:16px 17px;color:inherit;transition:.18s}
+.pcard:hover{border-color:rgba(95,227,192,.32);transform:translateY(-1px);
+  background:linear-gradient(165deg,rgba(95,227,192,.075),rgba(255,255,255,.02))}
+.pcard-top{display:flex;align-items:flex-start;gap:12px}
+.plogo{width:46px;height:46px;flex:none;border-radius:14px;display:grid;place-items:center;
+  background:linear-gradient(140deg,var(--g1,#5fe3c0),var(--g2,#3a7bd5));
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.3),0 10px 22px -14px var(--g1,#5fe3c0)}
+.plogo svg{width:26px;height:26px;stroke:#061a17;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.plogo.sm{width:36px;height:36px;border-radius:11px}
+.plogo.sm svg{width:20px;height:20px}
+.pcard h4{font-size:14px;font-weight:650;letter-spacing:.01em;line-height:1.45}
+.pcard .en{font-size:9.5px;color:var(--faint);letter-spacing:.14em;margin-top:1px}
+.pcard-intro{font-size:11.5px;color:var(--muted);line-height:1.75;margin-top:10px;
+  display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.pcard-meta{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.pcard-meta .chip{font-size:10px}
+.pcard-foot{display:flex;align-items:baseline;gap:9px;margin-top:12px;padding-top:11px;
+  border-top:1px dashed rgba(159,232,214,.1)}
+.pcard-foot .lb{font-size:9.5px;color:var(--faint);letter-spacing:.06em}
+.pcard-foot b{font-family:var(--font-serif);font-size:18px;font-weight:600;letter-spacing:.01em;font-variant-numeric:tabular-nums}
+.pcard-foot .go{margin-left:auto;font-size:10.5px;color:var(--cyan);display:flex;align-items:center;gap:1px}
+.pcard-foot .go svg{width:13px;height:13px;stroke:currentColor;fill:none;stroke-width:1.7}
+
+.stage-mini .row.top{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
+@media (min-width:1024px){.stage-mini .gate{max-width:620px}.metrics.m4{grid-template-columns:repeat(4,1fr)}}
+.stage-mini .sname{font-family:var(--font-serif);font-size:18px;letter-spacing:.05em;margin-top:2px}
+
+/* 架构树 */
+.tree{display:grid;gap:1px}
+.tchildren{margin-left:15px;padding-left:17px;border-left:1px dashed rgba(159,232,214,.17)}
+.tchildren[hidden]{display:none}
+.tnode-h{display:flex;align-items:center;gap:10px;width:100%;padding:9px 10px;border-radius:10px;
+  text-align:left;color:inherit;transition:.15s;border:1px solid transparent}
+.tnode-h:hover{background:rgba(255,255,255,.045)}
+.tn-ico{width:24px;height:24px;flex:none;border-radius:7px;display:grid;place-items:center;
+  border:1px solid var(--line-2);background:rgba(255,255,255,.03)}
+.tn-ico svg{width:13px;height:13px;stroke:var(--muted);fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.tn{flex:1;min-width:0;font-size:12.5px;color:var(--ink-2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tn em{display:block;font-style:normal;font-size:10px;color:var(--faint);margin-top:1px;letter-spacing:.02em}
+.tn-amt{font-size:11.5px;color:var(--ink-2);font-variant-numeric:tabular-nums;white-space:nowrap}
+.tn-cnt{font-size:10px;color:var(--faint);white-space:nowrap;min-width:42px;text-align:right}
+.tn-go{font-size:10px;color:var(--cyan);white-space:nowrap;opacity:0;transition:.15s}
+.chev{width:13px;height:13px;flex:none;stroke:var(--faint);fill:none;stroke-width:1.9;transition:transform .18s}
+.tnode-branch>.tnode-h{background:rgba(255,255,255,.022)}
+.tnode-branch>.tnode-h .tn-ico{border-color:rgba(95,227,192,.2);background:rgba(95,227,192,.07)}
+.tnode-branch>.tnode-h .tn-ico svg{stroke:var(--cyan)}
+.tnode-branch.is-open>.tnode-h .chev{transform:rotate(90deg)}
+.tnode-leaf .tn-ico{border-style:dashed}
+.tnode-leaf .tn-ico::after{content:"";width:5px;height:5px;border-radius:50%;background:var(--cyan);box-shadow:0 0 7px rgba(95,227,192,.7)}
+.tnode-leaf .tn-ico svg{display:none}
+.tnode-leaf:hover{border-color:rgba(95,227,192,.26);background:rgba(95,227,192,.055)}
+.tnode-leaf:hover .tn-go{opacity:1}
+
+/* 叶子任务列表 */
+.crumb{display:flex;align-items:center;gap:6px;font-size:10.5px;color:var(--faint);margin:2px 2px 10px;flex-wrap:wrap}
+.crumb a{color:var(--muted)}
+.crumb a:hover{color:var(--cyan)}
+.crumb i{font-style:normal;opacity:.5}
+.leaf-head{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+.leaf-stat{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:14px}
+.leaf-stat div{padding:10px 12px;border-radius:11px;border:1px solid var(--line-2);background:rgba(255,255,255,.026)}
+.leaf-stat span{display:block;font-size:9.5px;color:var(--faint);letter-spacing:.05em}
+.leaf-stat b{display:block;font-size:16px;font-weight:650;font-variant-numeric:tabular-nums;margin-top:1px}
+.stat-strip .s b.money{font-size:13.5px;letter-spacing:0}
+.leaf-stat b em{font-style:normal;font-size:9.5px;color:var(--faint);font-weight:500;margin-left:3px}
+.task-line{display:flex;align-items:center;gap:10px;padding:11px 0;border-bottom:1px dashed rgba(159,232,214,.1)}
+.task-line:last-child{border-bottom:0}
+.task-line .tl{flex:1;min-width:0}
+.task-line .tl b{display:block;font-size:12.5px;font-weight:600;color:var(--ink);line-height:1.45}
+.task-line .tl span{display:block;font-size:10px;color:var(--faint);margin-top:2px}
+.task-line .tv{font-size:12.5px;font-variant-numeric:tabular-nums;color:var(--ink-2);white-space:nowrap}
+
+/* 登录 */
+.ph{color:var(--faint);font-weight:600;letter-spacing:.06em}
+.ph-block{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:9px;min-height:96px;
+  padding:20px 14px;border:1px dashed rgba(159,232,214,.16);border-radius:12px;
+  color:var(--faint);font-size:11px;line-height:1.8;text-align:center}
+.ph-block svg{width:22px;height:22px;stroke:var(--faint);fill:none;stroke-width:1.4;opacity:.8}
+/* 个人资料 · 身份区 */
+.hero-id{display:flex;align-items:center;gap:14px;margin-top:14px;position:relative;z-index:1}
+.avatar-btn{position:relative;flex:none;padding:0;border-radius:20px;display:block}
+.avatar-def{display:grid;place-items:center;border-radius:19px;overflow:hidden;
+  background:linear-gradient(150deg,#6ef0cd,#7a6bff);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.4),0 12px 26px -16px #5fe3c0}
+.avatar-def svg{width:100%;height:100%}
+.avatar-img{display:block;border-radius:19px;overflow:hidden;background:#0b0918}
+.avatar-img img{width:100%;height:100%;object-fit:cover;display:block}
+.avatar-edit{position:absolute;right:-5px;bottom:-5px;width:20px;height:20px;border-radius:7px;
+  display:grid;place-items:center;font-size:9px;font-weight:700;color:#04231d;
+  background:var(--cyan-2);box-shadow:0 4px 10px -4px rgba(0,0,0,.85)}
+.hero-id h2{font-family:var(--font-serif);font-size:24px;letter-spacing:.06em;line-height:1.25;margin-top:0}
+.hero-addr{display:inline-flex;align-items:center;gap:7px;margin-top:6px;padding:3px 8px;border-radius:8px;
+  border:1px solid rgba(159,232,214,.16);background:rgba(255,255,255,.04);color:var(--muted);transition:.16s}
+button.hero-addr:hover{border-color:rgba(95,227,192,.34);color:var(--cyan)}
+.hero-addr .mono{font-size:10.5px}
+.hero-addr .tag{font-size:9px;padding:1px 5px}
+.hero-acts{display:flex;align-items:center;gap:8px;margin-top:12px;flex-wrap:wrap;position:relative;z-index:1}
+.edit-av{display:flex;align-items:center;gap:14px;margin:16px 0 2px}
+.edit-av #editAvBox{flex:none}
+
+.auth-wrap{position:fixed;inset:0;z-index:88;display:grid;place-items:center;padding:16px}
+.auth-wrap[hidden]{display:none}
+.auth-bg{position:absolute;inset:0;background:rgba(4,3,10,.74);backdrop-filter:blur(6px)}
+.auth{position:relative;width:100%;max-width:420px;max-height:calc(100vh - 32px);overflow:auto;
+  border-radius:20px;border:1px solid var(--line);
+  background:linear-gradient(180deg,#171331,#0b0918);padding:20px;
+  box-shadow:0 40px 80px -40px #000;animation:sheetUp .28s cubic-bezier(.2,.8,.3,1)}
+.auth-head{display:flex;align-items:flex-start;justify-content:space-between;gap:10px}
+.auth-head h4{font-family:var(--font-serif);font-size:17px;font-weight:600;letter-spacing:.05em}
+.auth-head p{font-size:10.5px;color:var(--faint);margin-top:3px;line-height:1.6}
+.auth-x{width:30px;height:30px;flex:none;border-radius:9px;border:1px solid var(--line-2);
+  color:var(--muted);font-size:12px;display:grid;place-items:center;line-height:1}
+.auth-x:hover{color:var(--ink);border-color:rgba(159,232,214,.3)}
+.auth-tabs{margin:14px 0 16px}
+.otp-row{display:grid;grid-template-columns:1fr auto;gap:8px}
+.otp-row.two{grid-template-columns:108px 1fr}
+.otp-row .btn{white-space:nowrap}
+.otp-row .btn:disabled{opacity:.55}
+.auth-note{font-size:10px;color:var(--faint);line-height:1.85;margin-top:12px}
+.auth-note b{color:var(--ink-2);font-weight:600}
+.wbtn{display:flex;align-items:center;gap:11px;width:100%;padding:11px 13px;border-radius:12px;
+  border:1px solid var(--line);background:rgba(255,255,255,.035);text-align:left;margin-bottom:8px;transition:.16s}
+.wbtn:hover{border-color:rgba(95,227,192,.34);background:rgba(95,227,192,.06)}
+.wbtn .wico{width:32px;height:32px;flex:none;border-radius:9px;display:grid;place-items:center}
+.wbtn .grow b{display:block;font-size:12.5px;font-weight:600}
+.wbtn .grow span{display:block;font-size:10px;color:var(--faint);margin-top:1px}
+.wbtn .tag{margin-left:auto;flex:none}
+.auth-or{display:flex;align-items:center;gap:10px;margin:14px 0;font-size:10px;color:var(--faint)}
+.auth-or::before,.auth-or::after{content:"";height:1px;flex:1;background:var(--line-2)}
+
+.acct-row{display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px dashed rgba(159,232,214,.1)}
+.acct-row:last-of-type{border-bottom:0}
+.acct-row .ico{width:32px;height:32px;flex:none;border-radius:9px;display:grid;place-items:center;
+  border:1px solid rgba(95,227,192,.18);background:rgba(95,227,192,.07)}
+.acct-row .ico svg{width:16px;height:16px;stroke:var(--cyan);fill:none;stroke-width:1.6}
+.acct-row .nm{font-size:12px;color:var(--ink-2);line-height:1.45}
+.acct-row .nm i{display:block;font-style:normal;font-size:10px;color:var(--faint);margin-top:1px;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+</style>
+</head>
+<body>
+<canvas id="stars" aria-hidden="true"></canvas>
+<div class="aurora" aria-hidden="true"><i class="a1"></i><i class="a2"></i><i class="a3"></i><i class="a4"></i></div>
+
+<aside class="side" aria-label="主导航">
+  <div class="brand">
+    <span class="brand-mark"></span>
+    <div><b>愿力觉醒</b><span>WILL AWAKENING</span></div>
+  </div>
+  <nav id="sidenav">
+    <div class="nav-group">
+      <p>主线</p>
+      <a href="#/projects" data-route="projects"></a>
+      <a href="#/tasks" data-route="tasks"></a>
+      <a href="#/ladder" data-route="ladder"></a>
+      <a href="#/trial" data-route="trial"></a>
+    </div>
+    <div class="nav-group">
+      <p>生态</p>
+      <a href="#/spring" data-route="spring"></a>
+      <a href="#/stage" data-route="stage"></a>
+      <a href="#/mall" data-route="mall"></a>
+    </div>
+    <div class="nav-group">
+      <p>结算</p>
+      <a href="#/revenue" data-route="revenue"></a>
+    </div>
+    <div class="nav-group">
+      <p>账户</p>
+      <a href="#/user" data-route="user"></a>
+    </div>
+  </nav>
+  <div class="side-foot">
+    <b>交互原型 v0.2</b><br>
+    依据《愿力觉醒系统 · 功能实现说明》<br>
+    M1-M3 待拍板，本原型止于 H3
+  </div>
+</aside>
+
+<div class="main">
+  <header class="mhead">
+    <button class="back" id="backBtn" aria-label="返回" hidden></button>
+    <div class="mhead-t"><h1 id="pageTitle">项目</h1><p id="pageSub"></p></div>
+    <button class="lvl-chip" id="lvlChip" aria-label="查看成长阶梯"><span class="dot"></span><span id="lvlChipTxt">G3</span></button>
+  </header>
+  <main id="view" class="view" tabindex="-1"></main>
+  <footer class="foot">
+    <b>愿力觉醒系统 · 交互原型</b>　原型数据为演示值，不构成任何承诺。<br>
+    依据 docs/愿力觉醒系统_功能实现说明.html；愿力不可提现、不可兑换现金。
+  </footer>
+</div>
+
+<nav class="tabbar" id="tabbar" aria-label="底部导航">
+  <a href="#/projects" data-route="projects"></a>
+  <a href="#/tasks" data-route="tasks"></a>
+  <a href="#/ladder" data-route="ladder"></a>
+  <a href="#/revenue" data-route="revenue"></a>
+  <a href="#/user" data-route="user"></a>
+</nav>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<div class="sheet-wrap" id="sheetWrap" hidden>
+  <div class="sheet-bg" data-sheet-close></div>
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="sheetTitle">
+    <h4 id="sheetTitle"></h4>
+    <p id="sheetBody"></p>
+    <div class="acts" id="sheetActs"></div>
+  </div>
+</div>
+
+<div class="auth-wrap" id="authWrap" hidden>
+  <div class="auth-bg" data-auth-close></div>
+  <div class="auth" role="dialog" aria-modal="true" aria-labelledby="authTitle">
+    <div class="auth-head">
+      <div>
+        <h4 id="authTitle">登录愿力觉醒</h4>
+        <p>一个账户，同时接入愿力与 Web3 身份</p>
+      </div>
+      <button class="auth-x" data-auth-close aria-label="关闭">&#10005;</button>
+    </div>
+    <div class="seg auth-tabs" id="authTabs">
+      <button class="on" data-act="auth-tab" data-tab="phone">手机号</button>
+      <button data-act="auth-tab" data-tab="wallet">Web3 钱包</button>
+    </div>
+    <div id="authPane"></div>
+  </div>
+</div>
+
+<div class="auth-wrap" id="profileWrap" hidden>
+  <div class="auth-bg" data-profile-close></div>
+  <div class="auth" role="dialog" aria-modal="true" aria-labelledby="profileTitle">
+    <div class="auth-head">
+      <div><h4 id="profileTitle">编辑资料</h4><p>头像与昵称会显示给同一舞台的协作者</p></div>
+      <button class="auth-x" data-profile-close aria-label="关闭">&#10005;</button>
+    </div>
+    <div class="edit-av">
+      <div id="editAvBox"></div>
+      <div class="grow">
+        <button class="btn btn-sm" data-act="avatar-pick">更换头像</button>
+        <div class="auth-note" style="margin-top:6px">支持 jpg / png，会裁成方形</div>
+      </div>
+      <input type="file" id="avatarFile" accept="image/*" hidden>
+    </div>
+    <label class="lbl" style="margin-top:14px">昵称</label>
+    <input class="input" id="nickIn" maxlength="16" placeholder="给自己起个名字">
+    <div class="auth-note">默认形象是「小龙」；图片只在浏览器里裁剪，保存在本机 localStorage，不上传服务器。</div>
+    <div class="row" style="gap:8px;margin-top:16px">
+      <button class="btn btn-ghost grow" data-profile-close>取消</button>
+      <button class="btn btn-primary grow" data-act="profile-save">保存</button>
+    </div>
+  </div>
+</div>
+
+<script>
+'use strict';
+
+/* ==========================================================================
+   路由表 / 图标
+   ========================================================================== */
+const ROUTES = {
+  projects:{label:'项目',     tab:'项目', sub:'正在发生的交付与你所在的舞台', icon:'grid'},
+  user:    {label:'我的',     tab:'我的', sub:'账户、资历与登录方式', icon:'user'},
+  ladder:  {label:'成长阶梯', tab:'阶梯', sub:'Z1–H3 十二级，四条件并行判定', icon:'stairs'},
+  trial:   {label:'渡劫',     tab:'渡劫', sub:'四次卡点，卡的是交付能力', icon:'bolt'},
+  tasks:   {label:'任务中心', tab:'任务', sub:'愿力的唯一来源：真实交付', icon:'list'},
+  spring:  {label:'智灵泉',   tab:'灵泉', sub:'知识、工具、组合动能', icon:'drop'},
+  stage:   {label:'圆梦舞台', tab:'舞台', sub:'个人能量场：展示 · 招募 · 接单', icon:'orbit'},
+  mall:    {label:'圆梦商城', tab:'商城', sub:'用愿力兑换资源', icon:'bag'},
+  revenue: {label:'收益分账', tab:'收益', sub:'一笔订单的钱怎么走', icon:'coins'},
+  project: {label:'项目架构', tab:'', sub:'', icon:'orbit'},
+  node:    {label:'任务列表', tab:'', sub:'', icon:'list'}
+};
+const ALIAS = {home:'projects', overview:'user'};
+const SUB_ROUTES = ['trial','spring','stage','mall','project','node'];
+
+const IC = {
+  home:   '<path d="M3 10.6 12 3l9 7.6V20a1 1 0 0 1-1 1h-5v-6.5H9V21H4a1 1 0 0 1-1-1z"/>',
+  stairs: '<path d="M3.5 20h4v-4h4v-4h4V8h4V4"/>',
+  bolt:   '<path d="M13.2 2.4 4.6 14h5.5l-1 7.6 8.7-11.8h-5.4z"/>',
+  list:   '<path d="M8 6h13M8 12h13M8 18h13"/><path d="M3.5 6h.01M3.5 12h.01M3.5 18h.01"/>',
+  drop:   '<path d="M12 2.8c3.7 4.2 6.6 7.3 6.6 10.6a6.6 6.6 0 1 1-13.2 0C5.4 10.1 8.3 7 12 2.8z"/>',
+  orbit:  '<circle cx="12" cy="12" r="3.1"/><ellipse cx="12" cy="12" rx="9" ry="4.2" transform="rotate(-28 12 12)"/>',
+  bag:    '<path d="M5.5 8h13l1 12.2h-15z"/><path d="M9 8V6.2a3 3 0 0 1 6 0V8"/>',
+  coins:  '<ellipse cx="9" cy="7.6" rx="5.4" ry="2.5"/><path d="M3.6 7.6v4.8c0 1.4 2.4 2.5 5.4 2.5 1.1 0 2.1-.15 3-.4"/><ellipse cx="15.4" cy="14.4" rx="5" ry="2.3"/><path d="M10.4 14.4v4.1c0 1.3 2.2 2.3 5 2.3s5-1 5-2.3v-4.1"/>',
+  chart:  '<path d="M4 20V11M10 20V4M16 20v-6"/><path d="M2.5 20h19"/>',
+  check:  '<path d="M4 12.5 9 17.5 20 6.5"/>',
+  lock:   '<rect x="5" y="10.5" width="14" height="10" rx="2.4"/><path d="M8.5 10.5V7.8a3.5 3.5 0 0 1 7 0v2.7"/>',
+  arrow:  '<path d="M15 18l-6-6 6-6"/>',
+  spark:  '<path d="M12 2.6l2.2 7.2 7.2 2.2-7.2 2.2L12 21.4l-2.2-7.2L2.6 12l7.2-2.2z"/>',
+  user:   '<circle cx="12" cy="8" r="3.6"/><path d="M4.5 20a7.5 7.5 0 0 1 15 0"/>',
+  clock:  '<circle cx="12" cy="12" r="8.6"/><path d="M12 7.4V12l3 1.8"/>',
+  shield: '<path d="M12 3 5 6v6c0 4.2 3 7.4 7 9 4-1.6 7-4.8 7-9V6z"/><path d="M9 12l2 2 4-4"/>',
+  arrowr: '<path d="M9 6l6 6-6 6"/>',
+  grid:   '<rect x="3.2" y="3.2" width="7.4" height="7.4" rx="2"/><rect x="13.4" y="3.2" width="7.4" height="7.4" rx="2"/><rect x="3.2" y="13.4" width="7.4" height="7.4" rx="2"/><rect x="13.4" y="13.4" width="7.4" height="7.4" rx="2"/>',
+  wallet: '<rect x="3" y="6.4" width="18" height="12.4" rx="3.2"/><path d="M15.6 12.6h2.2"/>',
+  phone:  '<rect x="7.4" y="2.6" width="9.2" height="18.8" rx="2.4"/><path d="M11 18.4h2"/>',
+  link:   '<path d="M10.4 13.6a3.6 3.6 0 0 0 5.1 0l2.1-2.1a3.6 3.6 0 0 0-5.1-5.1l-1.1 1.1"/><path d="M13.6 10.4a3.6 3.6 0 0 0-5.1 0l-2.1 2.1a3.6 3.6 0 0 0 5.1 5.1l1.1-1.1"/>',
+};
+function icon(name, cls){
+  return `<svg class="i${cls?' '+cls:''}" viewBox="0 0 24 24" aria-hidden="true">${IC[name]||''}</svg>`;
+}
+
+/* ==========================================================================
+   等级数据（Z1 – H3；M1-M3 待拍板，不在本原型内）
+   ========================================================================== */
+const LEVELS = [
+  {code:'Z1', name:'初入愿界', stage:'筑梦', will:0, trust:0, opc:0, trial:0,
+   cond:'注册并完成基础任务', unlock:['基础任务','愿力账户','个人主页'],
+   note:'起点。此时只是普通用户，不能注册 OPC，也不参与任何分红。'},
+  {code:'Z2', name:'愿力交换', stage:'筑梦', will:10, trust:0, opc:0, trial:0,
+   cond:'集齐 10 愿力值', unlock:['愿力交换','定制化任务'],
+   note:'愿力第一次可流动——用愿力换知识与技能。流向单向：觉醒者不得转给智者；不设额度与冷却，控速交给晋级的多变量门槛。'},
+  {code:'Z3', name:'智灵初现', stage:'筑梦', will:20, trust:2, opc:0, trial:0,
+   cond:'20 愿力 + 2% 信任', unlock:['智灵泉资源池','首次渡劫报名'],
+   note:'第一次出现「信任值」门槛。数值很低，作用是让新用户第一次看到信用这条线。'},
+  {code:'G1', name:'智体互联', stage:'共享', will:null, trust:null, opc:0, trial:1,
+   cond:'通过首劫', unlock:['高阶任务','智能体领取与交换'],
+   note:'蓝本只写「通过首劫」，无愿力与信任数值门槛。实现上按考核一票制，过了就升。'},
+  {code:'G2', name:'OPC 注册', stage:'共享', will:100, trust:10, opc:0, trial:1,
+   cond:'100 愿力 + 10% 信任', unlock:['注册 OPC（开放式协作单元）'],
+   note:'关键节点：从「自然人」变成「法人主体」。此后才具备分红受领资格。'},
+  {code:'G3', name:'跨界萌芽', stage:'共享', will:200, trust:40, opc:0, trial:1,
+   cond:'200 愿力 + 40% 信任', unlock:['跨界组合 OPC','二次渡劫报名'],
+   note:'信任值要求从 10% 跳到 40%，是全表跨度最大的一档。意味着至少要稳定交付十几次不出事。'},
+  {code:'G4', name:'多元拓展', stage:'共创', will:null, trust:null, opc:0, trial:2,
+   cond:'通过二劫', unlock:['跨领域愿力获取','更广生态资源'],
+   note:'考核内容是「把两个不同领域的 OPC 组起来交付一个项目」，这一级开始考组织能力。'},
+  {code:'G5', name:'生态繁荣', stage:'共创', will:1000, trust:70, opc:3, trial:2,
+   cond:'1000 愿力 + 70% 信任 + 3 个 OPC 组合', unlock:['智能体超市','资源自由流通'],
+   note:'第一次出现 OPC 组合数门槛。三个组合意味着稳定的协作网络，不是拉三个号。'},
+  {code:'G6', name:'终极共创', stage:'共创', will:3000, trust:80, opc:10, trial:2,
+   cond:'3000 愿力 + 80% 信任 + 10 个 OPC 组合', unlock:['自定义协作形态','终局考核'],
+   note:'十组合是重资产门槛。到这一级基本已是小团队的实际运营者。'},
+  {code:'H1', name:'融合共生', stage:'合体', will:null, trust:null, opc:10, trial:3,
+   cond:'通过三劫', unlock:['智灵泉核心资源','与平台深度共生'],
+   note:'三劫考带团队：10 个组合在运营、3 个月无违规、财务流水可追溯。'},
+  {code:'H2', name:'收益共享', stage:'合体', will:10000, trust:90, opc:10, trial:3,
+   cond:'1 万愿力 + 保持 90% 信任', unlock:['招驻项目的舞台提成权益'],
+   note:'蓝本原文是「保持 90%」，这是全表唯一明确要求「保持」的一档——信任值会掉，掉下去就失去权益。'},
+  {code:'H3', name:'分支开拓', stage:'合体', will:20000, trust:90, opc:10, trial:3,
+   cond:'2 万愿力 + 保持 90% 信任', unlock:['开设自属分支舞台'],
+   note:'从「在一个舞台里接活」变成「自己开一个舞台」。舞台创建另有门槛：信任>90%、愿力>5000、核心任务>100。'}
+];
+const STAGE_RANGE = {'筑梦':'Z1–Z3','共享':'G1–G3','共创':'G4–G6','合体':'H1–H3'};
+const STAGE_CLASS = {'筑梦':'b1','共享':'b2','共创':'b3','合体':'b4'};
+const TRIAL_NAME = {1:'首劫',2:'二劫',3:'三劫',4:'终劫'};
+const TRIAL_EDGE = {1:'Z3 → G1',2:'G3 → G4',3:'G6 → H1',4:'H3 → M1'};
+
+/* ==========================================================================
+   状态
+   ========================================================================== */
+const STORE_KEY = 'yl-awakening-prototype-v1';
+
+function defaultState(){
+  return {
+    route:'home',
+    lvSel:5,
+    sim:{will:1200, trust:75, opc:3, trial:2},
+    user:{
+      name:'林知远', short:'林', days:128,
+      willEarned:260, willBalance:260, trust:45,
+      opcCombos:0, coreTasks:12, passedTrials:1, avatar:null
+    },
+    tasks:[
+      {id:'t1', title:'品牌视觉识别一套', cat:'设计', base:80,  trust:40, days:3, status:'open',  quality:'good'},
+      {id:'t2', title:'AI 客服话术库整理', cat:'内容', base:40,  trust:20, days:1, status:'doing', quality:'good'},
+      {id:'t3', title:'跨境选品调研报告', cat:'研究', base:120, trust:60, days:5, status:'open',  quality:'good'},
+      {id:'t4', title:'短视频剪辑 12 条', cat:'内容', base:60, trust:30, days:2, status:'open',  quality:'good'}
+    ],
+    orders:[],
+    trials:[
+      {no:1, result:'通过', score:'优', date:'2026-09-18'},
+      {no:2, result:'未通过', score:'合格', date:'2026-10-02'}
+    ],
+    ledger:[
+      {d:'11-08', k:'做单提成', v:171.36},
+      {d:'11-06', k:'分红 · 第 1 代', v:24.48},
+      {d:'11-02', k:'灵泉回流', v:15.83},
+      {d:'10-28', k:'上级管理服务费', v:36.72}
+    ],
+    rev:{P:680, PV:544, lambda:0.10, beta:0.50, eta:1.00},
+    auth:null
+  };
+}
+
+let S = loadState();
+
+function loadState(){
+  const base = defaultState();
+  try{
+    const raw = localStorage.getItem(STORE_KEY);
+    if(!raw) return base;
+    const saved = JSON.parse(raw);
+    if(!saved || saved.v !== 1) return base;
+    return Object.assign(base, saved.data, {route:'projects', lvSel:5});
+  }catch(e){ return base; }
+}
+function saveState(){
+  try{
+    localStorage.setItem(STORE_KEY, JSON.stringify({
+      v:1,
+      data:{user:S.user, tasks:S.tasks, orders:S.orders, trials:S.trials, ledger:S.ledger, rev:S.rev, auth:S.auth}
+    }));
+  }catch(e){ /* 隐私模式忽略 */ }
+}
+
+/* ==========================================================================
+   计算：等级 / 差值 / 分账
+   ========================================================================== */
+function levelIndex(will, trust, opc, trial){
+  for(let i=LEVELS.length-1; i>=0; i--){
+    const lv = LEVELS[i];
+    if(lv.will !== null && will < lv.will) continue;
+    if(lv.trust !== null && trust < lv.trust) continue;
+    if(lv.opc !== null && opc < lv.opc) continue;
+    if((lv.trial || 0) > trial) continue;
+    return i;
+  }
+  return 0;
+}
+function userLevelIndex(){
+  const u = S.user;
+  return levelIndex(u.willEarned, u.trust, u.opcCombos, u.passedTrials);
+}
+function currentLevel(){ return LEVELS[userLevelIndex()]; }
+function nextLevel(){ return LEVELS[userLevelIndex()+1] || null; }
+
+function levelProgress(idx){
+  const next = LEVELS[idx+1];
+  if(!next) return 100;
+  const u = S.user;
+  const ratios = [];
+  if(next.will > 0) ratios.push(u.willEarned / next.will);
+  if(next.trust > 0) ratios.push(u.trust / next.trust);
+  if(next.opc > 0) ratios.push(u.opcCombos / next.opc);
+  if(next.trial > 0) ratios.push(u.passedTrials / next.trial);
+  if(!ratios.length) return 100;
+  return Math.max(0, Math.min(100, Math.round(Math.min.apply(null, ratios) * 100)));
+}
+
+const f2 = n => Math.floor((n + 1e-9) * 100) / 100;
+const r2 = n => Math.round((n + 1e-9) * 100) / 100;
+
+function calcRevenue(P, PV, lambda, beta, eta){
+  P = Math.max(0, P); PV = Math.max(0, Math.min(PV, P));
+  const cost = r2(P - PV);
+  const fee  = f2(PV * lambda);
+  const ad   = r2(PV - fee);
+  const doPool  = f2(ad * beta);
+  const divPool = r2(ad - doPool);
+
+  const c1 = f2(doPool * 0.70);
+  const c2 = f2(doPool * 0.15);
+  const c3 = r2(doPool - c1 - c2);
+
+  const gens = [];
+  let inflow = divPool;
+  for(let g=1; g<=9; g++){
+    const legal = f2(inflow * 0.10);
+    const up    = r2(inflow - legal);
+    gens.push({g, inflow, legal, up});
+    inflow = up;
+  }
+  const legalTotal = r2(gens.reduce((a, x) => a + x.legal, 0));
+  const residual = gens[8].up;
+
+  const etaOn = eta > 1.000001;
+  let etaR = 0, etaBack = 0, etaLegalTotal = 0, etaLegals = [];
+  if(etaOn){
+    etaR = f2(divPool * (eta - 1));
+    let inf = etaR;
+    for(let g=2; g<=9; g++){
+      const legal = f2(inf * 0.10);
+      inf = r2(inf - legal);
+      etaLegals.push({g, legal});
+    }
+    etaLegalTotal = r2(etaLegals.reduce((a, x) => a + x.legal, 0));
+    etaBack = inf;
+  }
+  const platformNet = r2(residual - etaR + etaBack);
+  const platformFee = fee;
+  const platformTotal = r2(platformFee + platformNet);
+
+  return {P, PV, lambda, beta, eta, cost, fee, ad, doPool, divPool,
+    c1, c2, c3, gens, legalTotal, residual,
+    etaOn, etaR, etaBack, etaLegalTotal, etaLegals,
+    platformNet, platformFee, platformTotal};
+}
+
+function money(n){ return '¥' + Number(n).toLocaleString('zh-CN',{minimumFractionDigits:2, maximumFractionDigits:2}); }
+function int(n){ return Number(n).toLocaleString('zh-CN'); }
+function pct(n){ return (Math.round(n*10)/10).toFixed(1) + '%'; }
+function clamp(n, a, b){ return Math.min(b, Math.max(a, n)); }
+
+/* ==========================================================================
+   通用片段
+   ========================================================================== */
+function ring(pctVal, big, label, size, uid){
+  size = size || 88; uid = uid || ('rg' + Math.random().toString(36).slice(2,7));
+  const r = 36, c = 2 * Math.PI * r;
+  const off = c * (1 - clamp(pctVal,0,100) / 100);
+  return `<div class="ring" style="width:${size}px;height:${size}px">
+    <svg viewBox="0 0 88 88" aria-hidden="true">
+      <defs><linearGradient id="${uid}" x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0" stop-color="#5fe3c0"/><stop offset="1" stop-color="#8b7cff"/>
+      </linearGradient></defs>
+      <circle cx="44" cy="44" r="${r}" fill="none" stroke="rgba(159,232,214,.12)" stroke-width="4"/>
+      <circle cx="44" cy="44" r="${r}" fill="none" stroke="url(#${uid})" stroke-width="4" stroke-linecap="round"
+        stroke-dasharray="${c.toFixed(1)}" stroke-dashoffset="${off.toFixed(1)}"/>
+    </svg>
+    <div class="rv"><b>${big}</b><span>${label}</span></div>
+  </div>`;
+}
+
+function metric(label, value, unit, hint){
+  return `<div class="metric"><span>${label}</span><b>${value}${unit ? `<em>${unit}</em>` : ''}</b>${hint ? `<i>${hint}</i>` : ''}</div>`;
+}
+
+function progRow(label, have, need, unit, okText, noText){
+  const ok = need === null || have >= need;
+  const val = need === null ? '一票制' : `${int(have)} / ${int(need)}${unit || ''}`;
+  const w = need === null ? 100 : clamp(have / Math.max(1, need) * 100, 0, 100);
+  return `<div class="prog-row">
+    <div class="top"><span>${label}</span><b class="${ok?'ok':'no'}">${ok ? (okText || '已达标') : (noText || '未达标')}</b></div>
+    <div class="bar-track"><div class="bar-fill${ok?'':' gold'}" style="width:${w}%"></div></div>
+    <div class="row between" style="margin-top:3px"><span class="tiny dim">${val}</span><span class="tiny dim">${need===null?'':Math.round(w)+'%'}</span></div>
+  </div>`;
+}
+
+function condTile(label, val, unit){
+  if(val === null) return `<div class="cond"><span>${label}</span><b class="na">—</b></div>`;
+  return `<div class="cond"><span>${label}</span><b>${val}${unit ? `<span class="u">${unit}</span>` : ''}</b></div>`;
+}
+
+/* ==========================================================================
+   提示 / 弹层
+   ========================================================================== */
+let toastTimer = null;
+function toast(msg){
+  const el = document.getElementById('toast');
+  el.textContent = msg;
+  el.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.classList.remove('show'), 2800);
+}
+
+let sheetOnOk = null;
+function openSheet(title, body, okLabel, onOk, cancelLabel){
+  document.getElementById('sheetTitle').textContent = title;
+  document.getElementById('sheetBody').innerHTML = body;
+  document.getElementById('sheetActs').innerHTML =
+    `<button class="btn" data-sheet-close>${cancelLabel || '取消'}</button>
+     <button class="btn btn-primary" id="sheetOk">${okLabel || '确认'}</button>`;
+  sheetOnOk = onOk;
+  const wrap = document.getElementById('sheetWrap');
+  wrap.hidden = false;
+  document.body.style.overflow = 'hidden';
+  document.getElementById('sheetOk').addEventListener('click', () => {
+    const fn = sheetOnOk;
+    closeSheet();
+    if(fn) fn();
+  });
+}
+function closeSheet(){
+  document.getElementById('sheetWrap').hidden = true;
+  document.body.style.overflow = '';
+  sheetOnOk = null;
+}
+
+/* ==========================================================================
+   导航 / 渲染
+   ========================================================================== */
+function parseRoute(){
+  const raw = (location.hash || '').replace(/^#\/?/, '').split('?')[0];
+  const parts = raw.split('/').filter(Boolean);
+  let route = parts[0] || 'projects';
+  if(ALIAS[route]) route = ALIAS[route];
+  if(!ROUTES[route]) route = 'projects';
+  return {route: route, param: parts[1] || ''};
+}
+
+const PAGES = {
+  projects: pageProjects,
+  user: pageUser,
+  ladder: pageLadder,
+  trial: pageTrial,
+  tasks: pageTasks,
+  spring: pageSpring,
+  stage: pageStage,
+  mall: pageMall,
+  revenue: pageRevenue,
+  project: pageProject,
+  node: pageNode
+};
+
+function render(){
+  const page = PAGES[S.route] || PAGES.projects;
+  const out = page();
+  const view = document.getElementById('view');
+  view.innerHTML = '<div class="reveal">' + out.html + '</div>';
+  if(out.mount) out.mount();
+  updateChrome();
+}
+
+function go(route, param){
+  if(!ROUTES[route]) route = 'projects';
+  const h = '#/' + route + (param ? '/' + param : '');
+  if(location.hash === h){ S.route = route; S.param = param || ''; render(); return; }
+  location.hash = h;
+}
+
+function goBack(){
+  if(S.route === 'node'){
+    const hit = findLeaf(S.param);
+    go('project', hit ? hit.p.id : PROJECTS[0].id);
+    return;
+  }
+  go('projects');
+}
+
+function updateChrome(){
+  const r = ROUTES[S.route] || ROUTES.projects;
+  let title = r.label, sub = r.sub || '';
+  if(S.route === 'project'){
+    const p = projectById(S.param);
+    if(p){ title = p.name; sub = p.en + ' · ' + p.stage; }
+  }
+  if(S.route === 'node'){
+    const hit = findLeaf(S.param);
+    if(hit){ title = hit.l.name; sub = hit.p.name + ' · ' + hit.b.name; }
+  }
+  document.getElementById('pageTitle').textContent = title;
+  document.getElementById('pageSub').textContent = sub;
+  var chip = document.getElementById('lvlChip');
+  if(S.auth){
+    document.getElementById('lvlChipTxt').textContent = currentLevel().code;
+    chip.style.display = '';
+  } else {
+    document.getElementById('lvlChipTxt').textContent = '—';
+    chip.style.display = 'none';
+  }
+  document.getElementById('backBtn').hidden = !SUB_ROUTES.includes(S.route);
+  const active = (S.route === 'project' || S.route === 'node') ? 'projects' : S.route;
+  document.querySelectorAll('[data-route]').forEach(function(a){
+    a.classList.toggle('on', a.dataset.route === active);
+  });
+  document.title = title + ' · 愿力觉醒原型';
+}
+
+function refresh(preserveScroll){
+  const y = window.scrollY;
+  render();
+  if(preserveScroll) window.scrollTo(0, y);
+}
+
+function buildNav(){
+  document.querySelectorAll('#sidenav a[data-route]').forEach(a => {
+    const r = ROUTES[a.dataset.route];
+    a.innerHTML = icon(r.icon) + `<span>${r.label}</span>`;
+  });
+  document.querySelectorAll('#tabbar a[data-route]').forEach(a => {
+    const r = ROUTES[a.dataset.route];
+    a.innerHTML = icon(r.icon) + `<span>${r.tab}</span>`;
+  });
+  document.getElementById('backBtn').innerHTML = icon('arrow');
+}
+
+/* 任务 / 渡劫 / 商城 的状态变更 */
+function awardWill(base, coef){
+  return Math.floor(base * coef + 1e-9);
+}
+function qualityCoef(q){ return q === 'bad' ? 0.5 : q === 'great' ? 1.5 : 1; }
+const QUALITY_LABEL = {bad:'差 ×0.5', good:'合格 ×1.0', great:'优 ×1.5'};
+
+function submitTask(id){
+  const t = S.tasks.find(x => x.id === id);
+  if(!t || t.status !== 'doing') return;
+  const before = userLevelIndex();
+  const coef = qualityCoef(t.quality);
+  const gain = awardWill(t.base, coef);
+  S.user.willEarned += gain;
+  S.user.willBalance += gain;
+  S.user.trust = Math.min(100, r2(S.user.trust + (t.quality === 'great' ? 2 : t.quality === 'bad' ? 0.4 : 1.2)));
+  S.user.coreTasks += 1;
+  t.status = 'done';
+  t.gain = gain;
+  S.lvSel = userLevelIndex();
+  saveState();
+  refresh(true);
+  toast(`验收通过 · 愿力 +${gain}（${QUALITY_LABEL[t.quality]}）`);
+  const after = userLevelIndex();
+  if(after > before){
+    setTimeout(() => toast(`晋升 ${LEVELS[after].code} · ${LEVELS[after].name}`), 900);
+  }
+}
+
+function passTrial(no){
+  const before = userLevelIndex();
+  S.user.passedTrials = Math.max(S.user.passedTrials, no);
+  S.trials.unshift({no, result:'通过', score:'优', date:'2026-11-12'});
+  if(no >= 2) S.user.opcCombos = Math.max(S.user.opcCombos, 2);
+  S.lvSel = userLevelIndex();
+  saveState();
+  refresh(true);
+  toast(`${TRIAL_NAME[no]}通过 · 记录已入库`);
+  const after = userLevelIndex();
+  if(after > before){
+    setTimeout(() => toast(`晋升 ${LEVELS[after].code} · ${LEVELS[after].name}`), 1000);
+  }
+}
+
+/* ==========================================================================
+   事件
+   ========================================================================== */
+document.addEventListener('click', (e) => {
+  if(e.target.closest('[data-profile-close]')){ closeProfile(); return; }
+  if(e.target.closest('[data-auth-close]')){ closeAuth(); return; }
+  const close = e.target.closest('[data-sheet-close]');
+  if(close){ closeSheet(); return; }
+
+  const nav = e.target.closest('[data-route]');
+  if(nav){ e.preventDefault(); go(nav.dataset.route); return; }
+
+  const el = e.target.closest('[data-act]');
+  if(!el) return;
+  const act = el.dataset.act;
+  const id = el.dataset.id;
+  const i = el.dataset.i;
+
+  if(act === 'lv'){
+    S.lvSel = +i;
+    document.querySelectorAll('.lv-item').forEach((n, k) => n.classList.toggle('on', k === S.lvSel));
+    document.getElementById('lvDetail').innerHTML = levelDetailHTML(S.lvSel);
+    return;
+  }
+  if(act === 'task-accept'){
+    if(!requireLogin('登录后才能接单')) return;
+    const t = S.tasks.find(x => x.id === id);
+    if(!t) return;
+    if(S.user.trust < t.trust){ toast(`信任值需 ≥ ${t.trust}% 才能接单`); return; }
+    t.status = 'doing'; saveState(); refresh(true); toast('已接单 · 交付后由验收评分结算愿力');
+    return;
+  }
+  if(act === 'task-q'){
+    const card = el.closest('.task-card');
+    const t = S.tasks.find(x => x.id === (id || (card && card.dataset.id)));
+    if(!t) return;
+    t.quality = el.dataset.q; saveState();
+    refresh(true);
+    return;
+  }
+  if(act === 'task-submit'){ if(!requireLogin('登录后才能提交交付')) return; submitTask(id); return; }
+  if(act === 'trial-demo'){
+    S.user.opcCombos = Math.max(S.user.opcCombos, 2);
+    saveState(); refresh(true);
+    toast('演示：已补齐 2 个 OPC 组合');
+    return;
+  }
+  if(act === 'trial-apply'){
+    if(!requireLogin('登录后才能报名考核')) return;
+    openSheet('提交二劫考核',
+      '<b>二劫 · 跨界组合能力</b><br>校验「≥ 2 个 OPC 参与」与「30 天冷却期」。提交后进入评审，结果落 trial_record，不扣愿力。<br><span class="dim">本原型的提交为演示，结果直接判定为通过。</span>',
+      '提交考核', () => passTrial(2));
+    return;
+  }
+  if(act === 'mall-buy'){
+    if(!requireLogin('登录后才能兑换')) return;
+    const g = GOODS.find(x => x.id === id);
+    if(!g) return;
+    const idx = LEVELS.findIndex(l => l.code === g.level);
+    if(userLevelIndex() < idx){ toast(`需达到 ${g.level} 才能兑换`); return; }
+    if(S.user.willBalance < g.price){ toast(`愿力余额不足，还差 ${int(g.price - S.user.willBalance)}`); return; }
+    S.user.willBalance -= g.price;
+    S.orders.unshift({id:g.id, name:g.name, price:g.price, at:'2026-11-12'});
+    saveState(); refresh(true);
+    toast(`已兑换「${g.name}」· 愿力 −${int(g.price)}`);
+    return;
+  }
+  if(act === 'eta-toggle'){
+    S.rev.eta = S.rev.eta > 1.000001 ? 1 : 1.15;
+    const sw = document.getElementById('etaSwitch');
+    if(sw) sw.classList.toggle('on', S.rev.eta > 1);
+    const range = document.querySelector('[data-eta]');
+    if(range) range.value = S.rev.eta;
+    const now = document.getElementById('etaNow');
+    if(now) now.textContent = S.rev.eta.toFixed(4);
+    saveState();
+    renderRevDyn();
+    return;
+  }
+  if(act === 'reset'){
+    openSheet('重置演示数据', '将清空本机保存的演示进度（愿力、任务、兑换、分账参数），恢复到初始状态。', '重置', () => {
+      try{ localStorage.removeItem(STORE_KEY); }catch(err){}
+      S = defaultState();
+      S.route = 'projects';
+      S.param = '';
+      history.replaceState(null, '', '#/projects');
+      render();
+      window.scrollTo(0, 0);
+      toast('演示数据已重置');
+    });
+    return;
+  }
+  if(act === 'login-open'){ openAuth('phone'); return; }
+  if(act === 'profile-open'){ openProfile(); return; }
+  if(act === 'profile-save'){ saveProfile(); return; }
+  if(act === 'avatar-pick'){ var af = document.getElementById('avatarFile'); if(af) af.click(); return; }
+  if(act === 'disconnect'){ disconnectAccount(); return; }
+  if(act === 'copy-addr'){ copyAddr(); return; }
+  if(act === 'auth-tab'){ AUTH.tab = el.dataset.tab; renderAuthPane(); return; }
+  if(act === 'send-code'){ sendCode(); return; }
+  if(act === 'phone-login'){ phoneLogin(); return; }
+  if(act === 'wallet-connect'){ connectWallet(el.dataset.w); return; }
+  if(act === 'logout'){ logout(); return; }
+  if(act === 'tree-toggle'){
+    const node = el.closest('.tnode-branch');
+    const kids = node && node.querySelector('.tchildren');
+    if(kids){ kids.hidden = !kids.hidden; node.classList.toggle('is-open', !kids.hidden); }
+    return;
+  }
+  if(act === 'stage-create'){
+    if(!requireLogin('登录后才能创建项目')) return;
+    const u2 = S.user;
+    if(!(u2.trust > 90 && u2.willEarned > 5000 && u2.coreTasks > 100)){
+      toast('创建权限未达标：信任 > 90%、愿力 > 5000、核心任务 > 100');
+      return;
+    }
+    toast('已进入创建项目流程（演示）');
+    return;
+  }
+  if(act === 'go-trial'){ go('trial'); return; }
+});
+
+document.addEventListener('input', (e) => {
+  const t = e.target;
+  if(t.dataset.rev){
+    const key = t.dataset.rev;
+    let v = parseFloat(t.value);
+    if(isNaN(v)) v = 0;
+    if(key === 'P') v = clamp(v, 100, 1000000);
+    if(key === 'PV') v = clamp(v, 0, S.rev.P);
+    S.rev[key] = v;
+    if(S.rev.PV > S.rev.P){
+      S.rev.PV = S.rev.P;
+      const pv = document.querySelector('[data-rev="PV"]');
+      if(pv) pv.value = S.rev.PV;
+    }
+    saveState();
+    renderRevDyn();
+    return;
+  }
+  if(t.dataset.sim){
+    const key = t.dataset.sim;
+    let v = parseFloat(t.value);
+    if(isNaN(v)) v = 0;
+    if(key === 'trust') v = clamp(v, 0, 100);
+    if(key === 'trial') v = clamp(Math.round(v), 0, 4);
+    S.sim[key] = v;
+    updateSim();
+    return;
+  }
+  if(t.hasAttribute('data-eta')){
+    S.rev.eta = +t.value;
+    const lab = document.getElementById('etaNow');
+    if(lab) lab.textContent = S.rev.eta.toFixed(4);
+    saveState();
+    renderRevDyn();
+  }
+});
+
+document.addEventListener('change', function(e){
+  if(e.target && e.target.id === 'avatarFile'){
+    var f = e.target.files && e.target.files[0];
+    if(!f) return;
+    if(!/^image\//.test(f.type)){ toast('请选择图片文件'); return; }
+    if(f.size > 4 * 1024 * 1024){ toast('图片不要超过 4MB'); return; }
+    readAvatar(f, function(dataUrl){
+      PROFILE.avatar = dataUrl;
+      var box = document.getElementById('editAvBox');
+      if(box) box.innerHTML = '<span class="avatar-img" style="width:72px;height:72px"><img src="' + dataUrl + '" alt="头像预览"></span>';
+      toast('头像已选好 · 保存后生效');
+    });
+  }
+});
+
+/* ==========================================================================
+   星尘背景
+   ========================================================================== */
+function initStars(){
+  const cv = document.getElementById('stars');
+  const ctx = cv.getContext('2d');
+  const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  let stars = [], w = 0, h = 0, dpr = 1;
+
+  function resize(){
+    dpr = Math.min(2, window.devicePixelRatio || 1);
+    w = window.innerWidth; h = window.innerHeight;
+    cv.width = w * dpr; cv.height = h * dpr;
+    cv.style.width = w + 'px'; cv.style.height = h + 'px';
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const count = Math.round(clamp(w * h / 11000, 60, 190));
+    stars = Array.from({length:count}, () => ({
+      x: Math.random() * w,
+      y: Math.random() * h,
+      r: Math.random() < 0.86 ? Math.random() * 1.05 + 0.25 : Math.random() * 1.7 + 0.6,
+      a: Math.random() * 0.5 + 0.15,
+      ph: Math.random() * Math.PI * 2,
+      sp: Math.random() * 0.0007 + 0.0002,
+      tint: Math.random() < 0.16 ? 'violet' : (Math.random() < 0.12 ? 'gold' : 'cyan')
+    }));
+  }
+
+  function draw(time){
+    ctx.clearRect(0, 0, w, h);
+    for(const s of stars){
+      const tw = reduce ? 0.7 : 0.62 + 0.38 * Math.sin(time * s.sp + s.ph);
+      const alpha = s.a * tw;
+      ctx.beginPath();
+      ctx.fillStyle = s.tint === 'violet' ? `rgba(180,160,255,${alpha})`
+        : s.tint === 'gold' ? `rgba(240,210,160,${alpha})`
+        : `rgba(190,245,235,${alpha})`;
+      ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
+      ctx.fill();
+      if(s.r > 1.35){
+        ctx.fillStyle = s.tint === 'violet' ? `rgba(180,160,255,${alpha * 0.12})`
+          : `rgba(190,245,235,${alpha * 0.1})`;
+        ctx.beginPath();
+        ctx.arc(s.x, s.y, s.r * 6, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+  }
+
+  resize();
+  window.addEventListener('resize', resize);
+  if(reduce){ draw(0); return; }
+  const loop = (t) => { draw(t); requestAnimationFrame(loop); };
+  requestAnimationFrame(loop);
+}
+
+/* ==========================================================================
+   启动
+   ========================================================================== */
+function boot(){
+  buildNav();
+  const parsed = parseRoute();
+  let start = parsed.route;
+  if(!location.hash){
+    start = 'projects';
+    history.replaceState(null, '', '#/projects');
+  }
+  S.route = start;
+  S.param = parsed.param;
+  S.lvSel = userLevelIndex();
+
+  window.addEventListener('hashchange', () => {
+    const r = parseRoute();
+    S.route = r.route;
+    S.param = r.param;
+    render();
+    window.scrollTo(0, 0);
+  });
+
+  document.getElementById('lvlChip').addEventListener('click', () => go('ladder'));
+  document.getElementById('backBtn').addEventListener('click', goBack);
+  document.addEventListener('keydown', (e) => {
+    if(e.key === 'Escape'){ closeSheet(); closeAuth(); }
+  });
+
+  authBoot();
+  initStars();
+  render();
+}
+
+/* ==========================================================================
+   项目数据（演示）：叶子 → 分支 → 项目 逐级汇总
+   ========================================================================== */
+const MARKS = {
+  brand: '<path d="M7 21c0-5 4-8.6 9-8.6s9 3.6 9 8.6"/><path d="M11.5 21a4.5 4.5 0 0 1 9 0"/><circle cx="16" cy="21" r="1.3"/>',
+  grid:  '<rect x="6" y="6" width="8.4" height="8.4" rx="2.2"/><rect x="17.6" y="6" width="8.4" height="8.4" rx="2.2"/><rect x="6" y="17.6" width="8.4" height="8.4" rx="2.2"/>',
+  spark: '<path d="M16 4.6l2.3 7.1 7.1 2.3-7.1 2.3L16 23.4l-2.3-7.1L6.6 14l7.1-2.3z"/>',
+  mount: '<path d="M4.5 23.5l7.5-13 4 7 3-3.6 6 9.6z"/>'
+};
+
+const PROJECTS = [
+  {id:'p1', name:'岭南品牌焕新', en:'LINGNAN REBRAND', g:['#5fe3c0','#2f8f7a'], mark:'brand',
+   intro:'把岭南的区域品牌从「地方特产」重做成「生活方式」：定位、视觉系统、包装与动态演示一体交付。',
+   stage:'岭南 · 圆梦舞台', owner:'陈屿', members:12, status:'进行中', tags:['品牌','视觉','H3'],
+   branches:[
+     {id:'n1', name:'品牌策略线', lead:'林知远', leaves:[
+       {id:'n11', name:'品牌定位', lead:'林知远', tasks:[['品牌访谈与洞察',20000],['定位与话语体系',16800]]},
+       {id:'n12', name:'视觉识别', lead:'周颖', tasks:[['Logo 与字标',27500],['VI 基础规范',18000]]}
+     ]},
+     {id:'n2', name:'视觉交付线', lead:'吴桐', leaves:[
+       {id:'n21', name:'主视觉海报', lead:'吴桐', tasks:[['主 KV 三版',15600],['系列延展物',13000]]},
+       {id:'n22', name:'包装设计', lead:'郑一', tasks:[['礼盒结构与打样',22240],['系列包装视觉',19000]]},
+       {id:'n23', name:'动态演示', lead:'许澄', tasks:[['品牌片 60s',20000],['动效组件库',15320.50]]}
+     ]}
+   ]},
+  {id:'p2', name:'跨境选品中台', en:'CROSS-BORDER OPS', g:['#8b7cff','#5b46c8'], mark:'grid',
+   intro:'把选品、比价、库存与投放数据收进一块看板，供三个舞台共用。',
+   stage:'深圳 · 圆梦舞台', owner:'何斯', members:8, status:'进行中', tags:['数据','SaaS','G6'],
+   branches:[
+     {id:'n3', name:'产品线', lead:'何斯', leaves:[
+       {id:'n31', name:'选品模型', lead:'何斯', tasks:[['类目机会评分',11300],['竞品价格带',10000]]},
+       {id:'n32', name:'供应链看板', lead:'苏黎', tasks:[['库存与周转',18520],['供应评分卡',12000]]}
+     ]},
+     {id:'n4', name:'交付线', lead:'陈屿', leaves:[
+       {id:'n41', name:'前端看板', lead:'吴桐', tasks:[['看板信息架构',13000],['交互与动效',12000]]},
+       {id:'n42', name:'数据管道', lead:'周颖', tasks:[['采集与清洗',11000],['指标口径文档',9000]]}
+     ]}
+   ]},
+  {id:'p3', name:'AI 客服训练营', en:'AI SERVICE CAMP', g:['#e4be84','#b98d4e'], mark:'spark',
+   intro:'把话术库、训练与验收做成可复用的交付包，面向中小商家招募。',
+   stage:'岭南 · 圆梦舞台', owner:'林知远', members:5, status:'招募中', tags:['AI','培训','G3'],
+   branches:[
+     {id:'n5', name:'课程线', lead:'林知远', leaves:[
+       {id:'n51', name:'话术库', lead:'周颖', tasks:[['行业话术拆解',10400],['问答对清洗',8000]]},
+       {id:'n52', name:'训练营', lead:'许澄', tasks:[['六周课程大纲',12780],['陪跑与验收',11000]]}
+     ]}
+   ]},
+  {id:'p4', name:'城市文旅短片', en:'CITY FILM', g:['#c86bff','#7a3a86'], mark:'mount',
+   intro:'为三个区县拍一支 3 分钟城市短片，含航拍、人物纪实与多平台切条。',
+   stage:'粤北 · 圆梦舞台', owner:'许澄', members:6, status:'已结项', tags:['影像','文旅','H2'],
+   branches:[
+     {id:'n6', name:'拍摄线', lead:'许澄', leaves:[
+       {id:'n61', name:'取景与航拍', lead:'许澄', tasks:[['三地勘景',12600],['航拍素材',10000]]},
+       {id:'n62', name:'剪辑与调色', lead:'郑一', tasks:[['主片剪辑',20800],['切条 12 支',15000]]}
+     ]}
+   ]}
+];
+
+PROJECTS.forEach(function(p){
+  p.amount = 0; p.count = 0;
+  p.branches.forEach(function(b){
+    b.amount = 0; b.count = 0;
+    b.leaves.forEach(function(l){
+      l.items = l.tasks.map(function(t, i){
+        return {
+          title: t[0], amount: t[1],
+          status: i === 0 ? '已验收' : (i === 1 ? '交付中' : '待接'),
+          who: i === 0 ? l.lead : (i === 1 ? '协作 OPC' : '待指派'),
+          date: '11-0' + (i + 2)
+        };
+      });
+      l.count = l.items.length;
+      l.amount = l.items.reduce(function(a, t){ return a + t.amount; }, 0);
+      b.amount += l.amount; b.count += l.count;
+    });
+    p.amount += b.amount; p.count += b.count;
+  });
+});
+
+function projectById(id){ return PROJECTS.find(function(p){ return p.id === id; }) || null; }
+function findLeaf(id){
+  for(var i = 0; i < PROJECTS.length; i++){
+    var p = PROJECTS[i];
+    for(var j = 0; j < p.branches.length; j++){
+      var b = p.branches[j];
+      for(var k = 0; k < b.leaves.length; k++){
+        if(b.leaves[k].id === id) return {p: p, b: b, l: b.leaves[k]};
+      }
+    }
+  }
+  return null;
+}
+function plogo(p, cls){
+  return '<span class="plogo ' + (cls || '') + '" style="--g1:' + p.g[0] + ';--g2:' + p.g[1] + '">' +
+    '<svg viewBox="0 0 32 32" aria-hidden="true">' + MARKS[p.mark] + '</svg></span>';
+}
+function statusTag(s){
+  var cls = s === '进行中' ? 'tag-cyan' : (s === '招募中' ? 'tag-gold' : '');
+  return '<span class="tag ' + cls + '">' + s + '</span>';
+}
+
+/* ==========================================================================
+   页面：项目（首页）
+   ========================================================================== */
+function gateLine(label, have, need, unit, pass){
+  var w = clamp(have / need * 100, 0, 100);
+  var val;
+  if(pass) val = '达标';
+  else if(have >= need) val = '临界 · 需超过';
+  else val = '差 ' + int(need - have) + (unit || '');
+  return '<div class="gate-item">' +
+    '<div class="top"><span>' + label + '</span><b class="' + (pass ? 'ok' : '') + '">' + val + '</b></div>' +
+    '<div class="bar-track"><div class="bar-fill' + (pass ? '' : ' gold') + '" style="width:' + w.toFixed(1) + '%"></div></div>' +
+    '</div>';
+}
+
+function pcardHTML(p){
+  return '<a class="card pcard" href="#/project/' + p.id + '">' +
+    '<div class="pcard-top">' + plogo(p) +
+      '<div class="grow"><h4>' + p.name + '</h4><div class="en">' + p.en + '</div></div>' +
+      statusTag(p.status) +
+    '</div>' +
+    '<p class="pcard-intro">' + p.intro + '</p>' +
+    '<div class="pcard-meta">' +
+      '<span class="chip">' + p.stage + '</span>' +
+      '<span class="chip">' + p.branches.length + ' 条线 · ' + p.count + ' 个任务</span>' +
+    '</div>' +
+    '<div class="pcard-foot"><span class="lb">收益总数</span><b>' + money(p.amount) + '</b>' +
+      '<span class="go">项目架构 ' + icon('arrowr') + '</span></div>' +
+    '</a>';
+}
+
+function pageProjects(){
+  const total = PROJECTS.reduce(function(a, p){ return a + p.amount; }, 0);
+  const tasks = PROJECTS.reduce(function(a, p){ return a + p.count; }, 0);
+  const running = PROJECTS.filter(function(p){ return p.status === '进行中'; }).length;
+
+  const html =
+  '<p class="page-intro">项目是舞台的产出单元，钱和任务都挂在<b>叶子</b>上。点项目进入架构树，点叶子看这一层的任务列表。</p>' +
+
+  '<div class="card pad stage-mini" style="margin-top:14px">' +
+    '<div class="row top">' +
+      '<div>' +
+        '<div class="tiny dim">公开 · 舞台与项目创建</div>' +
+        '<div class="sname">共同舞台 · 3 个</div>' +
+        '<div class="tiny dim" style="margin-top:3px">舞台属于账户；只有持创建权限的账户能开项目，其余账户以成员身份加入</div>' +
+      '</div>' +
+      '<span class="tag tag-cyan">公开</span>' +
+    '</div>' +
+    '<div class="pcard-meta" style="margin-top:12px">' +
+      '<span class="chip">信任 &gt; 90%</span><span class="chip">愿力 &gt; 5000</span><span class="chip">核心任务 &gt; 100</span>' +
+    '</div>' +
+    '<button class="btn btn-primary btn-block" style="margin-top:12px" data-act="stage-create">创建项目</button>' +
+    '<div class="tiny dim" style="margin-top:8px;text-align:center">未登录会先要求登录 · 自己的达标进度见「用户」</div>' +
+  '</div>' +
+
+  '<div class="card pad" style="margin-top:12px">' +
+    '<div class="stat-strip" style="margin-top:0">' +
+      '<div class="s"><span>在跑项目</span><b>' + running + '<em>个</em></b><i>共 ' + PROJECTS.length + ' 个项目</i></div>' +
+      '<div class="s"><span>项目总收益</span><b class="money">' + money(total) + '</b><i>叶子逐级汇总</i></div>' +
+      '<div class="s"><span>任务总数</span><b>' + tasks + '<em>个</em></b><i>挂在叶子上</i></div>' +
+    '</div>' +
+  '</div>' +
+
+  '<div class="sec">' +
+    '<div class="sec-h"><h3>全部项目</h3><span class="tiny dim">点卡片进入架构</span></div>' +
+    '<div class="pgrid">' + PROJECTS.map(pcardHTML).join('') + '</div>' +
+  '</div>';
+
+  return {html: html};
+}
+
+/* ==========================================================================
+   页面：项目架构
+   ========================================================================== */
+function chevSVG(){
+  return '<svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>';
+}
+function leafHTML(l){
+  return '<a class="tnode-h tnode-leaf" href="#/node/' + l.id + '">' +
+    '<span class="tn-ico"></span>' +
+    '<span class="tn">' + l.name + '<em>负责人 ' + l.lead + '</em></span>' +
+    '<span class="tn-amt">' + money(l.amount) + '</span>' +
+    '<span class="tn-cnt">' + l.count + ' 任务</span>' +
+    '<span class="tn-go">任务列表 →</span>' +
+    '</a>';
+}
+function treeHTML(p){
+  return '<div class="tree">' + p.branches.map(function(b){
+    return '<div class="tnode tnode-branch is-open">' +
+      '<button class="tnode-h" data-act="tree-toggle">' +
+        '<span class="tn-ico">' + icon('orbit') + '</span>' +
+        '<span class="tn">' + b.name + '<em>负责人 ' + b.lead + ' · ' + b.leaves.length + ' 个交付单元</em></span>' +
+        '<span class="tn-amt">' + money(b.amount) + '</span>' +
+        '<span class="tn-cnt">' + b.count + ' 任务</span>' + chevSVG() +
+      '</button>' +
+      '<div class="tchildren">' + b.leaves.map(leafHTML).join('') + '</div>' +
+      '</div>';
+  }).join('') + '</div>';
+}
+
+function pageProject(){
+  const p = projectById(S.param) || PROJECTS[0];
+  const leaves = p.branches.reduce(function(a, b){ return a + b.leaves.length; }, 0);
+  const html =
+
+  '<div class="card pad">' +
+    '<div class="pcard-top">' + plogo(p) +
+      '<div class="grow">' +
+        '<h4 style="font-family:var(--font-serif);font-size:20px;letter-spacing:.05em;font-weight:600">' + p.name + '</h4>' +
+        '<div class="en" style="font-size:9.5px;color:var(--faint);letter-spacing:.14em;margin-top:2px">' + p.en + '</div>' +
+      '</div>' + statusTag(p.status) +
+    '</div>' +
+    '<p class="small muted" style="margin-top:12px;line-height:1.8">' + p.intro + '</p>' +
+    '<div class="pcard-meta">' +
+      '<span class="chip">' + p.stage + '</span>' +
+      '<span class="chip">OPC 法人 ' + p.owner + '</span>' +
+      '<span class="chip">' + p.members + ' 名成员</span>' +
+    '</div>' +
+    '<div class="leaf-stat">' +
+      '<div><span>收益总数</span><b>' + money(p.amount) + '</b></div>' +
+      '<div><span>任务总数</span><b>' + p.count + '<em>个</em></b></div>' +
+      '<div><span>交付单元</span><b>' + leaves + '<em>个</em></b></div>' +
+    '</div>' +
+  '</div>' +
+
+  '<div class="sec">' +
+    '<div class="sec-h"><h3>项目架构</h3><span class="tiny dim">点分支收起 · 点叶子看任务</span></div>' +
+    '<div class="card pad">' + treeHTML(p) + '</div>' +
+  '</div>' +
+
+  '<div class="note" style="margin-top:14px">收益与任务自叶子逐级汇总：' +
+    p.branches.map(function(b){ return b.name + ' ' + money(b.amount); }).join(' ＋ ') +
+    ' ＝ <b>' + money(p.amount) + '</b>，与项目总额闭合。叶子是<b>结算单位</b>，也是任务归属的最小单位。</div>';
+
+  return {html: html};
+}
+
+/* ==========================================================================
+   页面：叶子下的任务列表
+   ========================================================================== */
+function taskLineHTML(t){
+  var cls = t.status === '已验收' ? 'tag-cyan' : (t.status === '交付中' ? 'tag-gold' : '');
+  var ic = t.status === '已验收' ? 'check' : (t.status === '交付中' ? 'clock' : 'spark');
+  return '<div class="task-line">' +
+    '<span class="tn-ico">' + icon(ic) + '</span>' +
+    '<span class="tl"><b>' + t.title + '</b><span>' + t.who + ' · ' + t.date + '</span></span>' +
+    '<span class="tv">' + money(t.amount) + '</span>' +
+    '<span class="tag ' + cls + '">' + t.status + '</span>' +
+    '</div>';
+}
+
+function pageNode(){
+  const hit = findLeaf(S.param);
+  if(!hit){
+    return {html: '<div class="card empty" style="margin-top:14px">没有找到这个交付单元</div>'};
+  }
+  const p = hit.p, b = hit.b, l = hit.l;
+  const done = l.items.filter(function(t){ return t.status === '已验收'; }).length;
+  const rate = Math.round(done / Math.max(1, l.items.length) * 100);
+
+  const html =
+  '<div class="crumb"><a href="#/projects">项目</a><i>/</i><a href="#/project/' + p.id + '">' + p.name + '</a><i>/</i><span>' + b.name + '</span></div>' +
+
+  '<div class="card pad">' +
+    '<div class="leaf-head">' + plogo(p, 'sm') +
+      '<div class="grow">' +
+        '<h4 style="font-family:var(--font-serif);font-size:19px;letter-spacing:.04em;font-weight:600">' + l.name + '</h4>' +
+        '<div class="tiny dim" style="margin-top:2px">' + b.name + ' · 负责人 ' + l.lead + ' · ' + l.count + ' 个任务</div>' +
+      '</div>' +
+      '<a class="btn btn-ghost btn-sm" href="#/project/' + p.id + '">返回架构</a>' +
+    '</div>' +
+    '<div class="leaf-stat">' +
+      '<div><span>产出收益</span><b>' + money(l.amount) + '</b></div>' +
+      '<div><span>任务总数</span><b>' + l.count + '<em>个</em></b></div>' +
+      '<div><span>验收进度</span><b>' + rate + '<em>%</em></b></div>' +
+    '</div>' +
+    '<div class="bar-track" style="margin-top:12px"><div class="bar-fill" style="width:' + rate + '%"></div></div>' +
+  '</div>' +
+
+  '<div class="sec">' +
+    '<div class="sec-h"><h3>叶子下的任务</h3><span class="tiny dim">' + l.count + ' 条 · 合计 ' + money(l.amount) + '</span></div>' +
+    '<div class="card pad" style="padding-top:4px;padding-bottom:6px">' +
+      l.items.map(taskLineHTML).join('') +
+    '</div>' +
+    '<div class="tiny dim" style="margin-top:10px">叶子的收益即这些任务的成交额合计，也是主邀请链结算的挂载点。接单与验收记录在任务中心。</div>' +
+    '<a class="btn btn-ghost btn-block" href="#/tasks" style="margin-top:11px">去任务中心接同类任务</a>' +
+  '</div>';
+
+  return {html: html};
+}
+
+/* ==========================================================================
+   页面：成长阶梯
+   ========================================================================== */
+function levelRowsHTML(){
+  var html = '', lastStage = '';
+  LEVELS.forEach(function(lv, i){
+    if(lv.stage !== lastStage){
+      html += '<div class="stage-band ' + STAGE_CLASS[lv.stage] + '"><span>' + lv.stage + '</span><span>' + STAGE_RANGE[lv.stage] + '</span></div>';
+      lastStage = lv.stage;
+    }
+    html += '<button class="lv-item' + (i === S.lvSel ? ' on' : '') + '" data-act="lv" data-i="' + i + '">' +
+      '<span class="code">' + lv.code + '</span><span class="nm">' + lv.name + '</span>' +
+      '</button>';
+  });
+  return html;
+}
+
+function levelDetailHTML(i){
+  i = clamp(i, 0, LEVELS.length - 1);
+  var lv = LEVELS[i];
+  return '<div class="row between" style="align-items:flex-start">' +
+      '<div>' +
+        '<div class="d-code">' + lv.code + ' / ' + lv.stage + '阶段</div>' +
+        '<div class="d-nm">' + lv.name + '</div>' +
+        '<div class="d-cond">解锁条件：' + lv.cond + '</div>' +
+      '</div>' +
+      '<span class="tag">第 ' + (i + 1) + ' / ' + LEVELS.length + ' 级</span>' +
+    '</div>' +
+    '<div class="cond-grid">' +
+      condTile('愿力值', lv.will) +
+      condTile('信任值', lv.trust, '%') +
+      condTile('OPC 组合', lv.opc, ' 个') +
+      condTile('渡劫', lv.trial ? '第 ' + lv.trial + ' 次' : '—') +
+    '</div>' +
+    '<div class="unlock-t">这一级解锁什么</div>' +
+    '<div class="chips">' + lv.unlock.map(function(x){ return '<span class="chip">' + x + '</span>'; }).join('') + '</div>' +
+    '<div class="note" style="margin-top:14px">' + lv.note + '</div>' +
+    '<div class="divider dash"></div>' +
+    '<div class="row between" style="margin-bottom:6px"><span class="tiny dim">判定口径</span><span class="tiny dim">四项条件全部满足</span></div>' +
+    '<div class="gap-list">' +
+      '<div class="gap-line"><span>愿力 / 信任 / OPC 组合</span><b>不低于该级门槛</b></div>' +
+      '<div class="gap-line"><span>渡劫</span><b>硬条件，不折算</b></div>' +
+    '</div>';
+}
+
+function simResultHTML(){
+  var sim = S.sim, will = sim.will, trust = sim.trust, opc = sim.opc, trial = sim.trial;
+  var idx = levelIndex(will, trust, opc, trial);
+  var lv = LEVELS[idx], next = LEVELS[idx + 1];
+  var rows = [];
+  if(!next){
+    rows.push('<div class="gap-line"><span>已是原型内最高等级</span><b class="zero">—</b></div>');
+  } else {
+    var add = function(label, need, have, unit){
+      if(need === null || need === undefined || need <= 0) return;
+      var d = r2(Math.max(0, need - have));
+      rows.push('<div class="gap-line"><span>' + label + '</span><b class="' + (d === 0 ? 'ok' : '') + '">' +
+        (d === 0 ? '已达标' : '差 ' + (Number.isInteger(d) ? d : d.toFixed(1)) + unit) + '</b></div>');
+    };
+    add('愿力值', next.will, will, ' 点');
+    add('信任值', next.trust, trust, '%');
+    add('OPC 组合', next.opc, opc, ' 个');
+    if((next.trial || 0) > trial){
+      rows.push('<div class="gap-line"><span>渡劫</span><b>需通过第 ' + next.trial + ' 次</b></div>');
+    } else if((next.trial || 0) > 0){
+      rows.push('<div class="gap-line"><span>渡劫</span><b class="ok">已通过</b></div>');
+    }
+  }
+  return '<div class="sim-result">' +
+    '<div class="lb">判定结果 · 就低不就高</div>' +
+    '<div class="big"><b>' + lv.code + '</b><span>' + lv.name + ' · ' + lv.stage + '</span></div>' +
+    '<div class="un">已解锁：' + lv.unlock.join(' · ') + '</div>' +
+  '</div>' +
+  '<div class="gap-list">' +
+    '<div class="row between" style="margin:10px 0 4px"><span class="tiny dim">距下一级 ' + (next ? next.code + ' ' + next.name : '（已到顶）') + ' 还差</span></div>' +
+    rows.join('') +
+  '</div>';
+}
+
+function updateSim(){
+  var box = document.getElementById('simOut');
+  if(box) box.innerHTML = simResultHTML();
+}
+
+function pageLadder(){
+  S.lvSel = clamp(S.lvSel == null ? 0 : S.lvSel, 0, LEVELS.length - 1);
+  var sim = S.sim, opts = '';
+  [0, 1, 2, 3, 4].forEach(function(n){
+    opts += '<option value="' + n + '"' + (sim.trial === n ? ' selected' : '') + '>' + n + ' 次' +
+      (n > 0 ? '（' + TRIAL_NAME[n] + '）' : '') + '</option>';
+  });
+
+  return {html:
+  '<p class="page-intro">这是<b>公开的阶梯表</b>：Z1–H3 共十二级，每一级的解锁条件都能写成一条数据库校验，判定时取「就低不就高」——四项条件全部满足才晋级。点任一级看条件与解锁功能。</p>' +
+
+  '<div class="ladder-grid" style="margin-top:14px">' +
+    '<div class="card levels-card">' + levelRowsHTML() + '</div>' +
+    '<div class="card lv-detail" id="lvDetail">' + levelDetailHTML(S.lvSel) + '</div>' +
+  '</div>' +
+
+  '<div class="card pad" style="margin-top:14px">' +
+    '<div class="sec-h" style="margin:0 0 2px"><h3>等级试算器</h3><span class="tiny dim">公开工具 · 不读写账户</span></div>' +
+    '<p class="tiny dim" style="margin-bottom:12px">填入任意一组数值，算出它对应的等级、已解锁功能与距下一级还差多少。与后台判定函数同一套逻辑。</p>' +
+    '<div class="sim-grid">' +
+      '<div><label class="lbl">愿力值</label><input class="input" type="number" inputmode="numeric" data-sim="will" min="0" step="1" value="' + sim.will + '"></div>' +
+      '<div><label class="lbl">信任值（%）</label><input class="input" type="number" inputmode="decimal" data-sim="trust" min="0" max="100" step="0.5" value="' + sim.trust + '"></div>' +
+      '<div><label class="lbl">OPC 组合数</label><input class="input" type="number" inputmode="numeric" data-sim="opc" min="0" step="1" value="' + sim.opc + '"></div>' +
+      '<div><label class="lbl">已通过渡劫</label><select class="input" data-sim="trial">' + opts + '</select></div>' +
+    '</div>' +
+    '<div id="simOut">' + simResultHTML() + '</div>' +
+    '<div class="row" style="margin-top:11px;justify-content:space-between;gap:8px">' +
+      '<span class="tiny dim">示例参数 · 改门槛改配置，不改代码</span>' +
+      '<a class="tiny" href="#/user" data-route="user" style="color:var(--cyan)">我的实际等级见「用户」</a>' +
+    '</div>' +
+  '</div>' +
+
+  '<div class="sec"><div class="card pad">' +
+    '<div class="note"><b>G1 / G4 / H1：</b>蓝本只写「通过渡劫」，没给愿力与信任数值门槛。实现上按「考核一票制」——不看数值，只看考核结果，避免「数值够但没考过也能跳级」。</div>' +
+    '<div class="divider dash"></div>' +
+    '<div class="note gold"><b>M1-M3：</b>蓝本 P19 写「晋升普通、中级、高级股东，由核心股东代持股份」。代持在现行合约里没有，涉及权属与股东人数上限，标为待定；<b>本原型止于 H3</b>，不呈现未定的股东权益。</div>' +
+  '</div></div>',
+
+  mount(){
+    var strip = document.querySelector('.levels-card');
+    var on = strip && strip.querySelector('.lv-item.on');
+    if(strip && on && window.innerWidth < 1024){
+      strip.scrollLeft = Math.max(0, on.offsetLeft - 16);
+    }
+  }};
+}
+
+/* ==========================================================================
+   页面：任务中心
+   ========================================================================== */
+function pageTasks(){
+  S.taskFilter = S.taskFilter || 'all';
+  const u = S.user;
+  const counts = {
+    open: S.tasks.filter(t => t.status === 'open').length,
+    doing: S.tasks.filter(t => t.status === 'doing').length,
+    done: S.tasks.filter(t => t.status === 'done').length
+  };
+  const filters = [
+    ['all', '全部', S.auth ? S.tasks.length : counts.open],
+    ['open', '待接', counts.open],
+    ['doing', '进行中', S.auth ? counts.doing : '—'],
+    ['done', '已验收', S.auth ? counts.done : '—']
+  ];
+  const list = S.auth
+    ? S.tasks.filter(t => S.taskFilter === 'all' || t.status === S.taskFilter)
+    : S.tasks.filter(t => t.status === 'open' && (S.taskFilter === 'all' || S.taskFilter === 'open'));
+
+  return {html:`
+  <p class="page-intro">愿力只有一个来源：<b>真实交付</b>。接单 → 交付 → 验收，按「基础分 × 质量系数」入账；<b>只增不减</b>，兑换只影响余额，不影响晋级。</p>
+
+  <div class="card pad" style="margin-top:14px">
+    <div class="stat-strip" style="margin-top:0">
+      <div class="s"><span>可接任务</span><b>${counts.open}</b><i>信任值门槛内</i></div>
+      <div class="s"><span>进行中</span><b>${S.auth ? counts.doing : '—'}</b><i>${S.auth ? '完成后待验收' : '登录后显示'}</i></div>
+      <div class="s"><span>累计核心任务</span><b>${S.auth ? u.coreTasks : '—'}</b><i>${S.auth ? '舞台门槛看它' : '登录后显示'}</i></div>
+    </div>
+  </div>
+
+  <div class="row between" style="margin:16px 2px 10px">
+    <div class="seg" style="flex:1;max-width:420px">
+      ${filters.map(f => `<button class="${S.taskFilter === f[0] ? 'on' : ''}" data-filter="${f[0]}">${f[1]} ${f[2]}</button>`).join('')}
+    </div>
+  </div>
+
+  <div id="taskList">
+    ${list.map(t => taskCardHTML(t)).join('')}
+    ${list.length === 0 ? '<div class="card empty">' + (S.auth ? '这个状态下暂无任务' : '登录后查看你的进行中与已验收任务') + '</div>' : ''}
+  </div>
+
+  <div class="sec">
+    <div class="sec-h"><h3>愿力怎么算</h3><span class="tiny dim">每笔进 will_ledger</span></div>
+    <div class="card pad">
+      <div class="mono" style="font-size:11.5px;color:var(--cyan-2);padding:9px 11px;border-radius:9px;border:1px solid rgba(95,227,192,.14);background:rgba(5,4,12,.5);overflow-x:auto">愿力值 = Σ(事件基础分 × 质量系数)</div>
+      <div class="lrow" style="margin-top:10px">
+        <div class="ico gold">${icon('spark')}</div>
+        <div class="grow"><div class="nm">质量系数由验收评分决定<i>差 0.5 / 合格 1.0 / 优 1.5，向下取整到 1 分</i></div></div>
+      </div>
+      <div class="lrow">
+        <div class="ico">${icon('shield')}</div>
+        <div class="grow"><div class="nm">等级读「历史累计取得」<i>不看余额；消耗愿力不会掉级</i></div></div>
+      </div>
+      <div class="lrow">
+        <div class="ico violet">${icon('check')}</div>
+        <div class="grow"><div class="nm">信任值随之变化<i>按期履约率，滚动近 12 个月；一次严重违规可一票降级</i></div></div>
+      </div>
+    </div>
+  </div>`,
+
+  mount(){
+    document.querySelectorAll('[data-filter]').forEach(b => {
+      b.addEventListener('click', () => {
+        S.taskFilter = b.dataset.filter;
+        refresh(true);
+      });
+    });
+  }};
+}
+
+function taskCardHTML(t){
+  const u = S.user;
+  const trustOk = S.auth ? (u.trust >= t.trust) : true;
+  const coef = qualityCoef(t.quality);
+  const preview = awardWill(t.base, coef);
+  const catIcon = t.cat === '设计' ? 'spark' : t.cat === '内容' ? 'list' : t.cat === '研究' ? 'chart' : 'user';
+  const statusTag = t.status === 'done'
+    ? '<span class="tag tag-cyan">已验收</span>'
+    : t.status === 'doing'
+      ? '<span class="tag tag-gold">进行中</span>'
+      : (trustOk ? '<span class="tag">待接</span>' : '<span class="tag tag-danger">信任不足</span>');
+
+  let action = '';
+  if(t.status === 'done'){
+    action = `<div class="task-reward">已入账 <b>+${t.gain || awardWill(t.base, 1)}</b> <em>愿力</em></div>
+      <span class="btn btn-sm disabled">完成</span>`;
+  } else if(t.status === 'doing'){
+    action = `<div class="quality-pick">
+        ${['bad','good','great'].map(q => `<button data-act="task-q" data-id="${t.id}" data-q="${q}" class="${t.quality === q ? 'on' : ''}">${QUALITY_LABEL[q]}</button>`).join('')}
+      </div>
+      <button class="btn btn-primary btn-sm" data-act="task-submit" data-id="${t.id}">提交交付 · +${preview}</button>`;
+  } else if(!trustOk){
+    action = `<div class="task-reward">完成可得 <b>+${preview}</b> <em>愿力</em></div>
+      <span class="btn btn-sm disabled">信任需 ≥ ${t.trust}%</span>`;
+  } else {
+    action = `<div class="task-reward">完成可得 <b>+${preview}</b> <em>愿力</em></div>
+      <button class="btn btn-sm" data-act="task-accept" data-id="${t.id}">接单</button>`;
+  }
+
+  return `<div class="card task-card" data-id="${t.id}">
+    <div class="task-top">
+      <div class="row" style="align-items:flex-start;gap:9px">
+        <div class="ico" style="width:32px;height:32px;border-radius:9px;display:grid;place-items:center;border:1px solid rgba(95,227,192,.16);background:rgba(95,227,192,.06)">${icon(catIcon)}</div>
+        <div><h4>${t.title}</h4>
+          <div class="task-meta">
+            <span class="tag">${t.cat}</span>
+            <span class="tag">信任 ≥ ${t.trust}%</span>
+            <span class="tag">${t.days} 天</span>
+          </div>
+        </div>
+      </div>
+      ${statusTag}
+    </div>
+    <div class="task-foot">${action}</div>
+  </div>`;
+}
+
+/* ==========================================================================
+   页面：渡劫
+   ========================================================================== */
+function pageTrial(){
+  const u = S.user;
+  const authed = !!S.auth;
+  const passed2 = authed && u.passedTrials >= 2;
+  const opcOk = authed && u.opcCombos >= 2;
+
+  const current = !passed2 && userLevelIndex() === 5;
+
+  const trialItem = (no, cls, body) => `<div class="trial ${cls}">
+    <div class="trial-head"><h4>${TRIAL_NAME[no]}</h4><span class="arrow">${TRIAL_EDGE[no]}</span></div>
+    <div class="trial-body">${body}</div>
+  </div>`;
+
+  const firstPassed = authed && u.passedTrials >= 1;
+  const thirdPassed = authed && u.passedTrials >= 3;
+
+  return {html:`
+  <p class="page-intro">蓝本在 Z3→G1、G3→G4、G6→H1、H3→M1 之间各设一次考核。前两次考「能不能独立干活」，后两次考「能不能带团队、守合规」。<b>渡劫是硬条件，不是加分项</b>。</p>
+
+  <div class="card pad" style="margin-top:14px">
+    <div class="trials">
+      ${trialItem(1, firstPassed ? 'done' : '', `
+        考独立完成一次完整交付：接单、交付、验收、回款全流程。
+        <div class="pills">
+          <span class="pill ${firstPassed ? 'ok' : ''}">1 个真实任务</span>
+          <span class="pill ${firstPassed ? 'ok' : ''}">验收 ≥ 合格</span>
+          <span class="pill ${firstPassed ? 'ok' : ''}">无逾期</span>
+          <span class="pill dim">通过后开放智能体领取</span>
+        </div>
+        ${firstPassed ? `<div class="tiny dim" style="margin-top:7px">已通过 · 2026-09-18 · 评分 优</div>` : ''}
+      `)}
+
+      ${trialItem(2, passed2 ? 'done' : (current ? 'current' : ''), `
+        考跨界组合能力：把两个不同领域的 OPC 组起来，共同交付一个项目。
+        <div class="pills">
+          <span class="pill ${opcOk ? 'ok' : 'no'}">≥ 2 个 OPC 参与</span>
+          <span class="pill ${opcOk ? 'ok' : ''}">项目回款成功</span>
+          <span class="pill ${opcOk ? 'ok' : ''}">分配无争议</span>
+        </div>
+        ${passed2 ? `<div class="tiny dim" style="margin-top:7px">已通过 · 2026-11-12 · 评分 优</div>`
+          : (authed ? `<div class="tiny dim" style="margin-top:7px">上次 2026-10-02 未通过 · 30 天冷却已过 · 可重考，不扣愿力</div>` : '')}
+      `)}
+
+      ${trialItem(3, thirdPassed ? 'done' : 'lock', `
+        考带团队：管理 10 个 OPC 组合，跑通一次多节点协作，账目清晰可核。
+        <div class="pills">
+          <span class="pill dim">10 个组合在运营</span>
+          <span class="pill dim">3 个月无违规</span>
+          <span class="pill dim">财务流水可追溯</span>
+        </div>
+        ${thirdPassed ? '' : '<div class="tiny dim" style="margin-top:7px">需先达到 G6 终极共创</div>'}
+      `)}
+
+      ${trialItem(4, 'lock', `
+        考守盘能力：自属分支舞台稳定运行，团队留存与合规记录达标。蓝本写「晋升股东、由核心股东代持」<span class="tag tag-diff">需拍板</span>。
+        <div class="pills">
+          <span class="pill dim">分支舞台 ≥ 1 个</span>
+          <span class="pill dim">团队留存 ≥ 6 个月</span>
+          <span class="pill dim">零重大投诉</span>
+        </div>
+        <div class="tiny dim" style="margin-top:7px">M1-M3 规则未定，本原型不开放</div>
+      `)}
+    </div>
+  </div>
+
+  ${authed && current ? `
+  <div class="sec">
+    <div class="sec-h"><h3>二劫 · 前置校验</h3><span class="tag tag-gold">可报名</span></div>
+    <div class="card pad glow">
+      <div class="check-list">
+        <div class="check ${opcOk ? 'ok' : ''}"><span class="bx">${icon('check')}</span>至少 2 个 OPC 组合参与<span class="need">${u.opcCombos} / 2</span></div>
+        <div class="check ok"><span class="bx">${icon('check')}</span>项目回款成功<span class="need">已验证</span></div>
+        <div class="check ok"><span class="bx">${icon('check')}</span>分配无争议<span class="need">无申诉</span></div>
+        <div class="check ok"><span class="bx">${icon('check')}</span>30 天冷却期已过<span class="need">11-01 到期</span></div>
+      </div>
+      ${opcOk
+        ? `<button class="btn btn-primary btn-block" style="margin-top:14px" data-act="trial-apply">报名二劫 · 提交考核</button>`
+        : `<div class="note gold" style="margin-top:14px">还差 ${2 - u.opcCombos} 个 OPC 组合。先到「智灵泉 → 组合原动能」把组合搭起来。</div>
+           <div class="row" style="margin-top:11px;gap:8px">
+             <button class="btn btn-ghost grow" data-act="trial-demo">演示：补齐 2 个 OPC 组合</button>
+           </div>`}
+      <div class="tiny dim" style="margin-top:9px">当前 OPC 组合 ${u.opcCombos} 个 · 状态 ${opcOk ? '满足前置' : '未满足前置'} · 提交后进入评审，结果落 trial_record</div>
+    </div>
+  </div>` : ''}
+
+  <div class="sec">
+    <div class="sec-h"><h3>渡劫记录</h3><span class="tiny dim">trial_record</span></div>
+    <div class="card pad" style="padding-top:6px;padding-bottom:6px">
+      ${authed ? S.trials.map(r => `<div class="lrow">
+        <div class="ico ${r.result === '通过' ? '' : 'gold'}">${icon(r.result === '通过' ? 'check' : 'clock')}</div>
+        <div class="grow"><div class="nm">${TRIAL_NAME[r.no]} · ${r.result}<i>${r.date} · 评分 ${r.score}</i></div></div>
+        <div class="val"><span class="tag ${r.result === '通过' ? 'tag-cyan' : 'tag-gold'}">${r.result}</span></div>
+      </div>`).join('') : '<div class="empty">登录后显示你的渡劫记录</div>'}
+    </div>
+    <div class="note" style="margin-top:12px">失败有 30 天冷却期，可重考，<b>不扣愿力值</b>。晋级判定时渡劫是硬条件——数值够但没过劫，停在原级。</div>
+  </div>`};
+}
+
+/* ==========================================================================
+   页面：智灵泉
+   ========================================================================== */
+const SPRING_LAYERS = [
+  {key:'knowledge', name:'知识源泉', en:'KNOWLEDGE', icon:'drop',
+   desc:'分级知识库，随等级解锁',
+   items:[['基础商业模型','Z1'],['交付方法论','G1'],['跨界组局手册','G3'],['组织与分账','G5']]},
+  {key:'agent', name:'智能体商城', en:'AGENT STORE', icon:'spark',
+   desc:'领取、交换、组合',
+   items:[['智能体 · 基础款','G1'],['智能体 · 专业款','G3'],['智能体超市','G5']]},
+  {key:'combo', name:'组合原动能', en:'COMBINATION', icon:'orbit',
+   desc:'把智能体编排成工作流',
+   items:[['双人组合','G3'],['三节点协作','G5'],['自定义协作形态','G6']]}
+];
+
+function levelIndexOfCode(code){
+  const i = LEVELS.findIndex(l => l.code === code);
+  return i < 0 ? 0 : i;
+}
+
+function pageSpring(){
+  const curIdx = S.auth ? userLevelIndex() : -1;
+  return {html:`
+  <p class="page-intro">智灵泉是系统的「中央处理器」，拆成知识、工具、组合动能源三层。内容表挂 <span class="mono">min_level</span>，前台按等级过滤，<b>不做物理隔离</b>。</p>
+
+  <div class="spring-grid" style="margin-top:14px">
+    ${SPRING_LAYERS.map(layer => {
+      const locked = layer.items.filter(it => curIdx < levelIndexOfCode(it[1])).length;
+      return `<div class="card spring-layer">
+        <div class="head">
+          <div class="ico">${icon(layer.icon)}</div>
+          <div class="grow"><h4>${layer.name}</h4><p>${layer.en} · ${layer.desc}</p></div>
+          <span class="tag ${locked === 0 ? 'tag-cyan' : ''}">${locked === 0 ? '全部解锁' : locked + ' 项待解锁'}</span>
+        </div>
+        <div class="items">
+          ${layer.items.map(it => {
+            const ok = curIdx >= levelIndexOfCode(it[1]);
+            return `<div class="sitem ${ok ? '' : 'lock'}">
+              <span class="dot"></span>${it[0]}
+              <span class="lv ${ok ? 'ok' : ''}">${ok ? '已解锁 · ' + it[1] : '需 ' + it[1]}</span>
+            </div>`;
+          }).join('')}
+        </div>
+      </div>`;
+    }).join('')}
+  </div>
+
+  <div class="sec">
+    <div class="sec-h"><h3>生态循环六环</h3><span class="tiny dim">蓝本 P29 · 左右滑动</span></div>
+    <div class="card pad">
+      <div class="flow">
+        <div class="fl"><b>做任务</b><span>得愿力 / 信任</span></div>
+        <div class="fl"><b>智灵泉</b><span>学习与兑换</span></div>
+        <div class="fl"><b>组 OPC 协作体</b><span>形成交付能力</span></div>
+        <div class="fl"><b>舞台</b><span>展示 · 招募 · 接单</span></div>
+        <div class="fl"><b>结算</b><span>收益 + 愿力回流</span></div>
+        <div class="fl"><b>交易 / 商城</b><span>价值流通</span></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="sec">
+    <div class="sec-h"><h3>愿力交易 · 单向阀</h3><span class="tag tag-cyan">硬校验</span></div>
+    <div class="card pad">
+      <p class="tiny dim" style="line-height:1.8">凭证可购买、可互转，但<b style="color:var(--ink-2)">只允许从智者方向流向觉醒者方向，反向一律禁止</b>。切断「低位者向上位者输送以换位次」这条通路，同时保留高位者对下位的扶持。</p>
+      <div class="valve">
+        <div><span>平台 → 任意</span><b class="ok">可购买</b></div>
+        <div><span>觉醒者 → 觉醒者</span><b class="ok">可互转</b></div>
+        <div><span>觉醒者 → 智者</span><b class="no">禁止</b></div>
+        <div><span>智者 → 觉醒者</span><b class="ok">可转</b></div>
+        <div><span>智者 → 智者</span><b class="ok">可互转</b></div>
+        <div><span>提现 / 兑现金</span><b class="no">不提供</b></div>
+      </div>
+
+      <div class="divider"></div>
+      <div class="tiny dim" style="margin-bottom:4px">流向校验器</div>
+      <div class="checker">
+        <div><label class="lbl">转出方</label>
+          <select class="input" data-valve="from">
+            <option value="platform">平台</option>
+            <option value="awakened" selected>觉醒者</option>
+            <option value="sage">智者</option>
+          </select>
+        </div>
+        <div class="to">→</div>
+        <div><label class="lbl">接收方</label>
+          <select class="input" data-valve="to">
+            <option value="awakened">觉醒者</option>
+            <option value="sage" selected>智者</option>
+          </select>
+        </div>
+        <div class="res no" id="valveRes">—</div>
+      </div>
+      <div class="note" style="margin-top:12px"><b>实现要点：</b>转账接口须校验<b>双方的身份快照</b>，不能只读当前身份——智者注销 OPC 后会退回觉醒者，实时判定会让同一笔转账在不同时点得出不同结论。每笔凭证仍须留存来源标记，但<b>该标记不参与晋级判定</b>。</div>
+      <div class="chips" style="margin-top:10px">
+        <span class="chip">不设转出上限</span>
+        <span class="chip">不设冷却期</span>
+        <span class="chip">不设同对频率</span>
+        <span class="chip on">方向限制保留</span>
+      </div>
+    </div>
+  </div>`,
+
+  mount(){
+    const upd = () => {
+      const from = document.querySelector('[data-valve="from"]');
+      const to = document.querySelector('[data-valve="to"]');
+      const res = document.getElementById('valveRes');
+      if(!from || !to || !res) return;
+      let ok, msg;
+      if(from.value === 'platform'){ ok = true; msg = '平台是唯一发行方，任何身份均可购入'; }
+      else if(from.value === 'awakened' && to.value === 'sage'){ ok = false; msg = '禁止：觉醒者不得转给智者，同一拦截，无例外'; }
+      else if(from.value === 'sage'){ ok = true; msg = '允许：智者向下与平移均放开'; }
+      else { ok = true; msg = '允许：同类互转放开'; }
+      res.className = 'res ' + (ok ? 'ok' : 'no');
+      res.textContent = (ok ? '可转 · ' : '拦截 · ') + msg;
+    };
+    document.querySelectorAll('[data-valve]').forEach(s => s.addEventListener('change', upd));
+    upd();
+  }};
+}
+
+/* ==========================================================================
+   页面：圆梦舞台
+   ========================================================================== */
+function pageStage(){
+  const u = S.user;
+  const g1 = u.trust > 90, g2 = u.willEarned > 5000, g3 = u.coreTasks > 100;
+  const ok = g1 && g2 && g3;
+  const gate = (label, have, need, unit, pass) => {
+    const w = clamp(have / need * 100, 0, 100);
+    return `<div class="gate-item">
+      <div class="top"><span>${label}</span><b class="${pass ? 'ok' : ''}">${pass ? '达标' : int(have) + ' / ' + int(need) + (unit || '')}</b></div>
+      <div class="bar-track"><div class="bar-fill${pass ? '' : ' gold'}" style="width:${w}%"></div></div>
+    </div>`;
+  };
+  const members = ['陈','周','吴','郑','许','何','林','苏'];
+
+  return {html:`
+  <p class="page-intro">舞台是<b>个人能量场</b>：主页 + 招募 + 项目承接 + 数据看板。它也是项目库的流量入口。创建门槛三项同时达标。</p>
+
+  <div class="card pad" style="margin-top:14px">
+    <div class="row between" style="margin-bottom:12px">
+      <div><div class="tiny dim">创建资格</div><div style="font-family:var(--font-serif);font-size:17px;letter-spacing:.05em;margin-top:1px">${S.auth ? '我的舞台' : '创建舞台'}</div></div>
+      <span class="tag ${ok ? 'tag-cyan' : 'tag-gold'}">${!S.auth ? '需登录' : (ok ? '可创建' : '未达标')}</span>
+    </div>
+    ${S.auth ? `<div class="gate">
+      ${gate('信任值 > 90%', u.trust, 90, '%', g1)}
+      ${gate('愿力 > 5000', u.willEarned, 5000, '', g2)}
+      ${gate('核心任务 > 100', u.coreTasks, 100, '', g3)}
+    </div>` : `<div class="pcard-meta">
+      <span class="chip">信任 &gt; 90%</span><span class="chip">愿力 &gt; 5000</span><span class="chip">核心任务 &gt; 100</span>
+    </div>`}
+    <button class="btn ${ok ? 'btn-primary' : 'btn-ghost'} btn-block" style="margin-top:14px" data-act="stage-create" ${S.auth && !ok ? 'disabled' : ''}>${!S.auth ? '登录后创建舞台' : (ok ? '创建我的圆梦舞台' : '三项未达标，暂不可创建')}</button>
+    <div class="tiny dim" style="margin-top:8px;text-align:center">信任 > 90% · 愿力 > 5000 · 核心任务 > 100</div>
+  </div>
+
+  <div class="sec">
+    <div class="sec-h"><h3>示例舞台</h3><span class="tiny dim">演示数据</span></div>
+    <div class="card stage-preview">
+      <div class="stage-cover">
+        <div class="row between" style="align-items:flex-start">
+          <div>
+            <h4>岭南 · 圆梦舞台</h4>
+            <p>区域舞台 · 招募中 · 2026.03 创建</p>
+          </div>
+          <span class="tag tag-pink">舞台</span>
+        </div>
+        <div class="stage-badges">
+          <span class="tag">OPC 法人：陈屿</span>
+          <span class="tag">H2 收益共享</span>
+          <span class="tag">6 个在跑项目</span>
+        </div>
+      </div>
+      <div class="stage-stats">
+        <div><span>成员 OPC</span><b>12</b></div>
+        <div><span>在跑项目</span><b>6</b></div>
+        <div><span>招募名额</span><b>3</b></div>
+      </div>
+      <div class="pad" style="padding-top:12px">
+        <div class="row between"><span class="tiny dim">成员</span><a class="more" href="#/ladder" data-route="ladder" style="font-size:10.5px;color:var(--cyan)">按等级排序</a></div>
+        <div class="members">
+          ${members.map(m => `<span class="avatar sm">${m}</span>`).join('')}
+          <span class="avatar sm more">+4</span>
+        </div>
+        <div class="divider"></div>
+        <div class="tiny dim" style="margin-bottom:4px">项目承接</div>
+        <div class="lrow" style="padding:8px 0">
+          <div class="grow"><div class="nm">品牌年度视觉重塑<i>P ¥12,800 · 已回款</i></div></div>
+          <span class="tag tag-cyan">已完成</span>
+        </div>
+        <div class="lrow" style="padding:8px 0">
+          <div class="grow"><div class="nm">跨境电商选品中台<i>P ¥8,600 · 交付中</i></div></div>
+          <span class="tag tag-gold">进行中</span>
+        </div>
+        <div class="lrow" style="padding:8px 0 0">
+          <div class="grow"><div class="nm">AI 客服训练营<i>P ¥5,200 · 招募中</i></div></div>
+          <span class="tag">招募</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="note" style="margin-top:14px"><b>舞台与 OPC 的关系：</b>OPC 是法人主体、也是唯一的分红受领主体；舞台是它对外展示与接单的场域。H3 起可开设<b>自属分支舞台</b>——从「在一个舞台里接活」变成「自己开一个舞台」。</div>`};
+}
+
+/* ==========================================================================
+   页面：圆梦商城
+   ========================================================================== */
+const GOODS = [
+  {id:'g1', name:'商业模型知识包', price:30,  level:'Z1', icon:'drop',  desc:'从 0 到 1 的商业结构拆解'},
+  {id:'g2', name:'交付方法论手册', price:60,  level:'G1', icon:'list',  desc:'接单到验收的标准动作'},
+  {id:'g3', name:'智能体授权 · 基础款', price:80, level:'G1', icon:'spark', desc:'基础任务自动化，随等级升级'},
+  {id:'g4', name:'舞台流量位 7 天', price:150, level:'G3', icon:'orbit', desc:'首页推荐位，按周兑换'},
+  {id:'g5', name:'跨界组局手册', price:200, level:'G3', icon:'coins', desc:'把两个领域 OPC 组起来的拆解'},
+  {id:'g6', name:'智能体超市通行证', price:500, level:'G5', icon:'bag',   desc:'G5 开放超市后的准入凭证'}
+];
+
+function pageMall(){
+  const u = S.user, curIdx = userLevelIndex();
+  return {html:`
+  <div class="card pad" style="margin-top:14px">
+    <div class="row between">
+      <div>
+        <div class="tiny dim">可消费愿力</div>
+        <div style="font-family:var(--font-serif);font-size:30px;letter-spacing:.03em;margin-top:1px">${S.auth ? int(u.willBalance) : '—'}<span style="font-size:11px;font-family:var(--font-sans);color:var(--faint);margin-left:5px">点</span></div>
+      </div>
+      <div style="text-align:right">
+        <div class="tiny dim">历史累计</div>
+        <div style="font-size:17px;font-weight:650;font-variant-numeric:tabular-nums">${S.auth ? int(u.willEarned) : '—'}</div>
+        <div class="tiny dim">晋级读累计，不看余额</div>
+      </div>
+    </div>
+    <div class="divider"></div>
+    <div class="tiny dim" style="line-height:1.8">兑换消耗愿力 → 余额减少，<b style="color:var(--ink-2)">等级不受影响</b>。愿力不可提现、不可兑换现金。${S.auth ? '' : ' <b style="color:var(--ink-2)">登录后显示你的余额。</b>'}</div>
+  </div>
+
+  <div class="sec">
+    <div class="sec-h"><h3>用愿力兑换资源</h3><span class="tiny dim">知识 / 流量 / 人脉 / 工具</span></div>
+    <div class="goods-grid">
+      ${GOODS.map(g => {
+        const lvOk = curIdx >= levelIndexOfCode(g.level);
+        const enough = u.willBalance >= g.price;
+        const can = lvOk && enough;
+        return `<div class="card goods ${can ? '' : 'locked'}">
+          <div class="row between"><div class="ico">${icon(g.icon)}</div><span class="tag">需 ${g.level}</span></div>
+          <h4>${g.name}</h4>
+          <p>${g.desc}</p>
+          <div class="price"><b>${g.price}<em>愿力</em></b>
+            ${!S.auth
+              ? `<button class="btn btn-sm" data-act="mall-buy" data-id="${g.id}">登录兑换</button>`
+              : (can
+                ? `<button class="btn btn-sm" data-act="mall-buy" data-id="${g.id}">兑换</button>`
+                : `<button class="btn btn-sm disabled">${!lvOk ? '等级不足' : '余额不足'}</button>`)}
+          </div>
+        </div>`;
+      }).join('')}
+    </div>
+  </div>
+
+  <div class="sec">
+    <div class="sec-h"><h3>兑换记录</h3><span class="tiny dim">${S.auth ? S.orders.length + ' 条' : '登录后显示'}</span></div>
+    <div class="card pad" style="padding-top:6px;padding-bottom:6px">
+      ${S.orders.length === 0 ? '<div class="empty">' + (S.auth ? '还没有兑换记录' : '登录后显示你的兑换记录') + '</div>' : S.orders.map(o => `
+        <div class="lrow">
+          <div class="ico gold">${icon('bag')}</div>
+          <div class="grow"><div class="nm">${o.name}<i>${o.at} · 愿力 −${o.price}</i></div></div>
+          <div class="val"><span class="tag tag-cyan">已完成</span></div>
+        </div>`).join('')}
+    </div>
+  </div>`};
+}
+
+/* ==========================================================================
+   页面：收益分账
+   ========================================================================== */
+function pageRevenue(){
+  const r = calcRevenue(S.rev.P, S.rev.PV, S.rev.lambda, S.rev.beta, S.rev.eta);
+  return {html:`
+  <p class="page-intro">平台所有项目的分配，<b>一律按主邀请链的节点位次计算</b>——这是唯一的结算依据。五段计提 → 一个盘子 → 两个池 → 两套完全不同的比例。</p>
+  <div class="tiny dim" style="margin:6px 2px 0">本页是<b style="color:var(--ink-2)">公开的分配规则与模拟器</b>，与任何账户无关；你的实收见「<a href="#/user" data-route="user" style="color:var(--cyan)">用户</a>」里的收益结构与最近分账。</div>
+
+  <div class="card pad rev-param-card" style="margin-top:14px">
+    <div class="row rev-params" style="gap:9px;flex-wrap:wrap">
+      <div style="flex:1;min-width:130px"><label class="lbl">零售价 P</label>
+        <input class="input" type="number" inputmode="decimal" data-rev="P" min="100" step="10" value="${S.rev.P}">
+      </div>
+      <div style="flex:1;min-width:130px"><label class="lbl">可分利润 PV</label>
+        <input class="input" type="number" inputmode="decimal" data-rev="PV" min="0" step="10" value="${S.rev.PV}">
+      </div>
+    </div>
+    <div class="chips" style="margin-top:10px">
+      <span class="chip on">λ 管理费 10%</span>
+      <span class="chip on">β 做单池 50%</span>
+      <span class="chip">C = P − PV 反算</span>
+    </div>
+    <div class="tiny dim" style="margin-top:8px">P 与 PV 由发起方填写、平台审核；C 由 P − PV 反算，接口不接收 cost 入参。λ 默认 10%，可调、公示后生效、不溯及已成交业务。</div>
+  </div>
+
+  <div id="revDyn">${revDynHTML()}</div>
+
+  <div class="eta-box" style="margin-top:12px" id="etaCard">
+    <div class="eta-head">
+      <b>灵泉系数 η</b>
+      <button class="switch ${r.etaOn ? 'on' : ''}" id="etaSwitch" data-act="eta-toggle" aria-label="启用灵泉系数"></button>
+    </div>
+    <p class="tiny dim" style="margin-top:3px">可选 · 平台单方让利。把平台留存的一部分，按同一套 10/30/60 再分一遍，往主邀请链上回补。不开（η=1.0000）就完全没有这一层。</p>
+    <input class="range" type="range" min="1" max="1.25" step="0.01" value="${S.rev.eta}" data-eta aria-label="灵泉系数">
+    <div class="row between tiny dim"><span>η = <b id="etaNow" style="color:var(--cyan);font-variant-numeric:tabular-nums">${S.rev.eta.toFixed(4)}</b></span><span>建议区间 1.0000 – 1.2500</span></div>
+    <div id="etaOut">${etaHTML(r)}</div>
+    <div class="chips" style="margin-top:9px">
+      <span class="chip">软上限 1.4765</span>
+      <span class="chip">硬上限 1.6806</span>
+      <span class="chip">成本或 λ 一改，上限必须重核</span>
+    </div>
+  </div>
+
+  <div class="card pad old-words" style="margin-top:14px">
+    <div class="row between" style="margin-bottom:5px">
+      <h3 style="font-family:var(--font-serif);font-size:14.5px;font-weight:600;letter-spacing:.05em;color:var(--gold)">蓝本 P31 的旧表述</h3>
+      <span class="tag">不作结算依据</span>
+    </div>
+    <div class="tiny dim" style="margin-bottom:11px">这三个词可以继续用来讲「谁为项目出了什么力」，但不能用来讲「谁该拿多少钱」。</div>
+    <div class="tbl-wrap" style="border-color:rgba(228,190,132,.16);background:transparent">
+      <table class="overlay-tbl">
+        <thead><tr><th style="width:78px">蓝本用词</th><th style="width:52px">原比例</th><th>现在的正确用法</th></tr></thead>
+        <tbody>
+          <tr><td><b>市场开拓</b></td><td>10%</td><td>描述做单方、前端获客角色。<b>但收益在提成层（70%），不在分红层 10%。</b></td></tr>
+          <tr><td><b>落地交付</b></td><td>30%</td><td>描述实施方角色。<b>能不能拿 30%，看它是否处在「协作股东一」的位次，与是否负责交付无关。</b></td></tr>
+          <tr><td><b>资源赋能</b></td><td>60%</td><td>描述供货、技术方角色。<b>「供货方必拿 60%」不成立</b>——供货方若只是做单方，拿的是提成，不进分红层。</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="note gold" style="margin-top:12px"><b>对外统一口径：</b>「你的收益取决于你在主邀请链上的节点位次，不取决于你负责哪一段工作。」任何以「我负责资源，所以该拿 60%」为由的诉求，按此回应。</div>
+  </div>`};
+}
+
+function revDynHTML(){
+  const r = calcRevenue(S.rev.P, S.rev.PV, S.rev.lambda, S.rev.beta, S.rev.eta);
+  const pp = v => r.P ? v / r.P * 100 : 0;
+  const segs = [
+    ['seg-cost', r.cost, '成本'],
+    ['seg-fee', r.fee, '管理费'],
+    ['seg-do', r.doPool, '做单池'],
+    ['seg-div', r.divPool, '分红池']
+  ];
+  const checks = [
+    ['做单池', `${r.c1.toFixed(2)} + ${r.c2.toFixed(2)} + ${r.c3.toFixed(2)} = ${r.doPool.toFixed(2)}`],
+    ['分红池', `${r.legalTotal.toFixed(2)} + ${r.etaLegalTotal.toFixed(2)} + ${r.platformNet.toFixed(2)} = ${r.divPool.toFixed(2)}`],
+    ['PV 拆解', `${r.fee.toFixed(2)}（管理费）+ ${r.ad.toFixed(2)}（AD）= ${r.PV.toFixed(2)}`],
+    ['P 拆解', `${r.cost.toFixed(2)}（成本）+ ${r.PV.toFixed(2)}（PV）= ${r.P.toFixed(2)}`]
+  ];
+
+  return `
+  <div class="sec">
+    <div class="sec-h"><h3>一笔订单的钱</h3><span class="tiny dim">成本 C = ${money(r.cost)}</span></div>
+    <div class="card pad">
+      <div class="money-bar">
+        ${segs.map(s => {
+          const w = pp(s[1]);
+          const narrowLimit = window.innerWidth < 1400 ? 12 : 5;
+          const narrow = w < narrowLimit;
+          return `<div class="money-seg ${s[0]}${narrow ? ' narrow' : ''}" style="width:${w.toFixed(2)}%" title="${s[2]} ${s[1].toFixed(2)}">
+          ${narrow ? `<b style="font-size:9.5px">${w.toFixed(0)}%</b>` : `<b>${s[1].toFixed(2)}</b><span>${s[2]} ${w.toFixed(0)}%</span>`}
+        </div>`;
+        }).join('')}
+      </div>
+      <div class="legend">
+        <span><i style="background:#2c3140"></i>厂家成本 · 代收代付</span>
+        <span><i style="background:#6f5ce6"></i>平台管理费 · PV × λ</span>
+        <span><i style="background:#d2a06a"></i>做单池 · AD × β</span>
+        <span><i style="background:#45d6b4"></i>分红池 · AD × (1−β)</span>
+      </div>
+      <div class="step-strip">
+        <div class="step"><em>① 零售价 P</em><b>${money(r.P)}</b></div>
+        <div class="step"><em>② 减 厂家成本 C</em><b>−${money(r.cost)}</b></div>
+        <div class="step hl"><em>③ 可分利润 PV</em><b>${money(r.PV)}</b></div>
+        <div class="step"><em>④ 减 管理费 PV×λ</em><b>−${money(r.fee)}</b></div>
+        <div class="step hl"><em>⑤ 可分基数 AD</em><b>${money(r.ad)}</b></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="sec">
+    <div class="sec-h"><h3>两个池，两套规则</h3><span class="tiny dim">各占 AD 一半</span></div>
+    <div class="pools">
+      <div class="card pool pool-do">
+        <div class="pool-top">
+          <h4>做单业务池 <span>一次分尽</span></h4>
+          <div class="pool-amt">${money(r.doPool)}<small>AD × β（β=${(r.beta*100).toFixed(0)}%）</small></div>
+        </div>
+        <div class="pool-body">
+          <div class="p-row"><div class="n"><b>做单提成</b><i>归实际做单的自然人</i></div><div class="r">70%</div><div class="v">${r.c1.toFixed(2)}</div></div>
+          <div class="p-row"><div class="n"><b>上级管理费</b><i>归做单方之上家</i></div><div class="r">15%</div><div class="v">${r.c2.toFixed(2)}</div></div>
+          <div class="p-row"><div class="n"><b>上上级服务费</b><i>归上上家</i></div><div class="r">15%</div><div class="v">${r.c3.toFixed(2)}</div></div>
+          <div class="pool-foot"><b>70 / 15 / 15。</b>按人分，只算一次，<b>绝不递归</b>；明细最多 3 行，三项合计即整个池子。缺位时对应部分归平台留存，不减损做单方。<b>做单人若同时是某节点法人，另在分红池受领，两笔并存。</b></div>
+        </div>
+      </div>
+
+      <div class="card pool pool-div">
+        <div class="pool-top">
+          <h4>分红池（公司侧） <span>逐代上分</span></h4>
+          <div class="pool-amt">${money(r.divPool)}<small>AD × (1−β)</small></div>
+        </div>
+        <div class="pool-body" style="padding-top:8px">
+          <div class="tbl-wrap">
+            <table class="gen-table">
+              <thead><tr><th style="width:26px">代</th><th>该代流入</th><th>法人 10%</th><th>上分 90%</th></tr></thead>
+              <tbody>
+                ${r.gens.map((g, i) => `<tr class="${i === 8 ? 'trunc' : ''}">
+                  <td><b>${g.g}</b></td><td>${g.inflow.toFixed(2)}</td><td>${g.legal.toFixed(2)}</td>
+                  <td>${i === 8 ? g.up.toFixed(2) + ' → 平台' : g.up.toFixed(2)}</td>
+                </tr>`).join('')}
+                <tr class="total"><td>合计</td><td>${r.divPool.toFixed(2)}</td><td>${r.legalTotal.toFixed(2)}</td><td>${r.residual.toFixed(2)}</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <div class="pool-foot">每代提取该代流入的 <b>10%</b> 归该代法人方，余额 <b>90%</b> 继续上分，至第 9 代截断，第 9 代剩余归平台。<b>受领主体只能是 OPC。</b>蓝本另给 10 / 30 / 60 的节点名义比例；本表为逐代结算口径，与文档闭合校验一致。</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="sec">
+    <div class="card pad">
+      <div class="row between" style="margin-bottom:8px"><h3 style="font-size:13px;font-weight:650">三式校验</h3><span class="tag tag-cyan">${Math.abs(r.c1 + r.c2 + r.c3 - r.doPool) < 0.01 && Math.abs(r.legalTotal + r.etaLegalTotal + r.platformNet - r.divPool) < 0.02 ? '闭合' : '偏差'}</span></div>
+      <div class="check-box">
+        ${checks.map(c => `<div class="ln">${c[0]}：${c[1]}</div>`).join('')}
+      </div>
+      <div class="tiny dim" style="margin-top:8px">AD 三式校验不过则拒结；P、PV 必填，拒收 cost。</div>
+    </div>
+  </div>
+
+  <div class="sec">
+    <div class="card pad overlay-tbl">
+      <div class="row between" style="margin-bottom:5px"><h3 style="font-family:var(--font-serif);font-size:14.5px;font-weight:600;letter-spacing:.05em">两池能不能叠加？能</h3><span class="tag tag-violet">易误读</span></div>
+      <p class="tiny dim" style="margin-bottom:10px">「不参与」指的是<b style="color:var(--ink-2)">不进入对方的分配算法</b>，不是不参与受领。做单池按「人的身份」分，分红池按「节点位次」分。</p>
+      <div class="tbl-wrap" style="border:0;background:transparent">
+        <table>
+          <thead><tr><th style="width:44%">做单人的情形</th><th style="width:32%">两池收入</th><th style="width:24%">本人实得</th></tr></thead>
+          <tbody>
+            <tr><td><b>自己就是 OPC 法人</b><small>自然人 + 法人双身份</small></td>
+              <td><b>${r.c1.toFixed(2)}</b><small>做单 70%</small><b style="display:block;margin-top:3px">${r.gens[0].legal.toFixed(2)}</b><small>分红 10%</small></td>
+              <td><b style="color:var(--cyan)">${(r.c1 + r.gens[0].legal).toFixed(2)}</b><small>个人 + 公司</small></td></tr>
+            <tr><td><b>未持 OPC，上级持 OPC</b><small>以觉醒者身份做单，就近穿透</small></td>
+              <td><b>${r.c1.toFixed(2)}</b><small>做单 70%</small><b style="display:block;margin-top:3px">0</b><small>分红 0 · 归上级</small></td>
+              <td><b>${r.c1.toFixed(2)}</b><small>觉醒者不分红</small></td></tr>
+            <tr><td><b>无任何上级邀请关系</b><small>直营 / 平台投流 / 活动扫码</small></td>
+              <td><b>${r.c1.toFixed(2)}</b><small>做单 70%</small><b style="display:block;margin-top:3px">0</b><small>分红 0 · 归平台</small></td>
+              <td><b>${r.c1.toFixed(2)}</b><small>按缺位规则</small></td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="note" style="margin-top:10px"><b>一句话记住：</b>做单池分给<b>你这个人</b>，分红池分给<b>你所属的那个节点</b>。人只有一个，节点是另一个受领主体——所以两笔都能拿，且互不减损。</div>
+    </div>
+  </div>
+
+  <div class="sec">
+    <div class="sec-h"><h3>平台实得</h3><span class="tiny dim">每笔订单</span></div>
+    <div class="plat-grid" style="margin-top:0">
+      <div class="pt"><span>平台管理费</span><b>${money(r.platformFee)}</b><i>每笔必收，PV × λ</i></div>
+      <div class="pt"><span>净留存</span><b>${money(r.platformNet)}</b><i>截断 − 灵泉过手 + 回流</i></div>
+      <div class="pt sum"><span>平台实得合计</span><b>${money(r.platformTotal)}</b><i>η 关闭时为 ${money(r.platformFee + r.residual)}</i></div>
+    </div>
+  </div>`;
+}
+
+function etaHTML(r){
+  if(!r.etaOn){
+    return `<div class="eta-formula" style="margin-top:10px">R = 分红池基数 × (η − 1)　→　未启用</div>
+      <div class="eta-row" style="margin-top:8px"><span>平台净留存</span><b class="big">${r.platformNet.toFixed(2)}</b></div>
+      <div class="eta-row"><span>各代 OPC 实得</span><b class="neg">0.00</b></div>
+      <div class="tiny dim" style="margin-top:8px">η 关闭时，第 9 代截断的 ${r.residual.toFixed(2)} 全部归平台。开启后按 η 向上分回。</div>`;
+  }
+  const chips = r.etaLegals.map(x => `${x.legal.toFixed(2)}`).join(' / ');
+  return `<div class="eta-formula" style="margin-top:10px">R = ${r.divPool.toFixed(2)} × ${(r.eta - 1).toFixed(2)} = <b>${r.etaR.toFixed(2)}</b>　（η = ${r.eta.toFixed(4)}）</div>
+    <div class="eta-row" style="margin-top:8px"><span>过手额 R</span><b>${r.etaR.toFixed(2)}</b></div>
+    <div class="eta-row"><span>各代 OPC 实得</span><b class="neg">−${r.etaLegalTotal.toFixed(2)}</b></div>
+    <div class="eta-row"><span>第 9 代回流</span><b>+${r.etaBack.toFixed(2)}</b></div>
+    <div class="eta-row"><span>净留存（截断 − 过手 + 回流）</span><b class="big">${r.platformNet.toFixed(2)}</b></div>
+    <div class="tiny dim" style="margin-top:8px">路径：自第 2 代起注入，30% 走协作股东一那条链、60% 走协作股东二那条链，两份各自继续按 10/30/60 往上分，至第 9 代截断。第 1 代已按分红池拿过，不参与这一轮。</div>
+    <div class="tiny dim" style="margin-top:6px">逐代法人（2–9 代）：<span class="mono" style="font-size:10px">${chips}</span></div>
+    <div class="tiny dim" style="margin-top:6px">口径提醒：R 是<b style="color:var(--ink-2)">过手额</b>，不是让出额。平台真正掏出去的是 ${r.etaLegalTotal.toFixed(2)}，其余 ${(r.etaR - r.etaLegalTotal).toFixed(2)} 到第 9 代又回流。</div>`;
+}
+
+function renderRevDyn(){
+  const box = document.getElementById('revDyn');
+  if(box) box.innerHTML = revDynHTML();
+  renderEtaOut();
+}
+function renderEtaOut(){
+  const box = document.getElementById('etaOut');
+  if(box){
+    const r = calcRevenue(S.rev.P, S.rev.PV, S.rev.lambda, S.rev.beta, S.rev.eta);
+    box.innerHTML = etaHTML(r);
+  }
+}
+
+/* ==========================================================================
+   页面：成长总览（移动端「我的」/ 桌面看板）
+   ========================================================================== */
+function trendChart(){
+  const u = S.user;
+  const wf = [0.05, 0.12, 0.21, 0.32, 0.44, 0.56, 0.67, 0.77, 0.86, 0.94, 1];
+  const tf = [0.42, 0.55, 0.68, 0.8, 0.93, 1.04, 1.1, 1.03, 0.97, 1, 1];
+  const wv = wf.map((f, i) => i === wf.length - 1 ? u.willEarned : Math.round(u.willEarned * f));
+  const tv = tf.map((f, i) => i === tf.length - 1 ? u.trust : r2(clamp(u.trust * f, 0, 100)));
+  const W = 640, L = 10, R = 618, T = 14, B = 176;
+  const maxW = Math.max(10, ...wv);
+  const x = i => L + (R - L) * i / (wv.length - 1);
+  const yW = v => B - (v / maxW) * (B - T);
+  const yT = v => B - (v / 100) * (B - T);
+  const wLine = wv.map((v, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)},${yW(v).toFixed(1)}`).join(' ');
+  const wArea = `${wLine} L${R},${B} L${L},${B} Z`;
+  const tLine = tv.map((v, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)},${yT(v).toFixed(1)}`).join(' ');
+
+  return `<div class="chart">
+    <svg viewBox="0 0 640 200" preserveAspectRatio="none" role="img" aria-label="近 12 周愿力与信任趋势">
+      <defs>
+        <linearGradient id="areaW" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stop-color="#5fe3c0" stop-opacity=".26"/>
+          <stop offset="1" stop-color="#5fe3c0" stop-opacity="0"/>
+        </linearGradient>
+      </defs>
+      ${[0, 1, 2].map(k => {
+        const y = T + (B - T) * k / 2;
+        return `<line x1="${L}" y1="${y}" x2="${R}" y2="${y}" stroke="rgba(159,232,214,.09)" stroke-dasharray="3 5"/>`;
+      }).join('')}
+      <path d="${wArea}" fill="url(#areaW)"/>
+      <path d="${wLine}" fill="none" stroke="#5fe3c0" stroke-width="2" vector-effect="non-scaling-stroke" stroke-linejoin="round"/>
+      <path d="${tLine}" fill="none" stroke="#8b7cff" stroke-width="1.6" stroke-dasharray="4 4" vector-effect="non-scaling-stroke" stroke-linejoin="round"/>
+      <circle cx="${x(wv.length - 1)}" cy="${yW(wv[wv.length - 1])}" r="3.4" fill="#5fe3c0"/>
+      <circle cx="${x(tv.length - 1)}" cy="${yT(tv[tv.length - 1])}" r="3" fill="#8b7cff"/>
+    </svg>
+    <div class="lg"><span><i style="background:#5fe3c0"></i>愿力累计 ${int(u.willEarned)} 点</span><span><i style="background:#8b7cff"></i>信任 ${u.trust}%</span><span>各自归一化，仅看趋势</span></div>
+  </div>`;
+}
+
+/* ==========================================================================
+   用户页（仅个人数据；未登录时全部为占位符）
+   ========================================================================== */
+function rulesHTML(){
+  return '<div class="card pad c6">' +
+    '<div class="row between" style="margin-bottom:2px"><h3 style="font-family:var(--font-serif);font-size:15px;font-weight:600;letter-spacing:.05em">三条硬规则</h3><span class="tiny dim">2026-11-09 已定</span></div>' +
+    '<div class="lrow" style="padding:9px 0"><div class="ico gold">' + icon('shield') + '</div>' +
+      '<div class="grow"><div class="nm">愿力只增，等级看累计<i>消耗只减余额，不减历史累计</i></div></div></div>' +
+    '<div class="lrow" style="padding:9px 0"><div class="ico violet">' + icon('arrowr') + '</div>' +
+      '<div class="grow"><div class="nm">愿力单向阀<i>智者 → 觉醒者放开，反向禁止</i></div></div></div>' +
+    '<div class="lrow" style="padding:9px 0"><div class="ico">' + icon('coins') + '</div>' +
+      '<div class="grow"><div class="nm">两池各一份，可叠加<i>做单按人分，分红按节点位次分</i></div></div></div>' +
+    '</div>';
+}
+
+function linksHTML(){
+  return '<div class="card pad c12">' +
+    '<div class="row between" style="margin-bottom:8px"><h3 style="font-family:var(--font-serif);font-size:15px;font-weight:600;letter-spacing:.05em">去别处看看</h3><span class="tiny dim">9 个页面 + 项目架构树</span></div>' +
+    '<div class="chips">' +
+      '<a class="chip" href="#/projects" data-route="projects">项目</a>' +
+      '<a class="chip" href="#/tasks" data-route="tasks">任务中心</a>' +
+      '<a class="chip" href="#/ladder" data-route="ladder">成长阶梯</a>' +
+      '<a class="chip" href="#/trial" data-route="trial">渡劫</a>' +
+      '<a class="chip" href="#/spring" data-route="spring">智灵泉</a>' +
+      '<a class="chip" href="#/stage" data-route="stage">圆梦舞台</a>' +
+      '<a class="chip" href="#/mall" data-route="mall">圆梦商城</a>' +
+      '<a class="chip" href="#/revenue" data-route="revenue">收益分账</a>' +
+    '</div>' +
+    '<div class="row between" style="margin-top:14px;padding-top:12px;border-top:1px dashed rgba(159,232,214,.1);gap:8px;flex-wrap:wrap">' +
+      '<span class="tiny dim">演示数据保存在本机 localStorage</span>' +
+      '<div class="row" style="gap:8px">' +
+        '<button class="btn btn-ghost btn-sm" data-act="reset">重置演示数据</button>' +
+      '</div>' +
+    '</div>' +
+    '</div>';
+}
+
+function stageGatesHTML(u){
+  var g1 = u.trust > 90, g2 = u.willEarned > 5000, g3 = u.coreTasks > 100;
+  return '<div class="divider"></div>' +
+    '<div class="row between" style="margin-bottom:8px"><span class="tiny dim">舞台创建权限</span>' +
+      '<a class="tiny" href="#/projects" data-route="projects" style="color:var(--cyan)">按此开项目</a></div>' +
+    '<div class="gate">' +
+      gateLine('信任值 > 90%', u.trust, 90, '%', g1) +
+      gateLine('愿力 > 5000', u.willEarned, 5000, '', g2) +
+      gateLine('核心任务 > 100', u.coreTasks, 100, '', g3) +
+    '</div>';
+}
+
+function userHeroHTML(u, lv, nx, gapText, prog){
+  var a = S.auth;
+  var addrLabel = a ? (a.type === 'phone' ? '平台托管' : '自持私钥') : 'Web3';
+  var addrText = a ? shortAddr(a.address) : '未绑定地址';
+  return '<section class="hero c12">' +
+    '<div class="eyebrow"><i></i>DAY ' + u.days + ' · ' + lv.stage + '阶段</div>' +
+    '<div class="hero-id">' +
+      '<button class="avatar-btn" data-act="profile-open" aria-label="修改头像与昵称">' +
+        avatarHTML(58) + '<span class="avatar-edit">改</span></button>' +
+      '<div class="grow">' +
+        '<h2>' + u.name + '</h2>' +
+        '<button class="hero-addr" data-act="copy-addr" title="点击复制地址">' +
+          '<span class="mono">' + addrText + '</span>' +
+          '<span class="tag">' + addrLabel + '</span>' +
+        '</button>' +
+      '</div>' +
+    '</div>' +
+    '<div class="sub">当前 <b>' + lv.code + ' ' + lv.name + '</b>' +
+      (nx ? ' · 距离 ' + nx.code + ' ' + nx.name + gapText : ' · 已是原型内最高级') + '</div>' +
+    '<div class="hero-acts">' +
+      '<button class="btn btn-sm" data-act="profile-open">修改资料</button>' +
+      '<button class="btn btn-sm btn-ghost" data-act="disconnect">断开连接</button>' +
+    '</div>' +
+    '<div class="lvl-hero">' + ring(prog, prog + '%', '晋升进度', 84, 'ringUser') +
+      '<div class="lgrow">' +
+        '<div class="code">LEVEL ' + lv.code + ' · ' + lv.stage + '</div>' +
+        '<div class="nm">' + lv.name + '</div>' +
+        '<div class="st">' +
+          '<span class="tag tag-cyan">愿力 ' + int(u.willEarned) + '</span>' +
+          '<span class="tag tag-violet">信任 ' + u.trust + '%</span>' +
+          '<span class="tag tag-gold">OPC ' + u.opcCombos + '</span>' +
+        '</div>' +
+      '</div>' +
+    '</div>' +
+    '<div class="stat-strip">' +
+      '<div class="s"><span>愿力余额</span><b>' + int(u.willBalance) + '<em>点</em></b><i>可消费 · 不可提现</i></div>' +
+      '<div class="s"><span>累计取得</span><b>' + int(u.willEarned) + '<em>点</em></b><i>只增 · 晋级读它</i></div>' +
+      '<div class="s"><span>信任值</span><b>' + u.trust + '<em>%</em></b><i>按期履约率</i></div>' +
+    '</div>' +
+    '</section>';
+}
+
+function userNextHTML(u, nx){
+  var body = '';
+  if(!nx){
+    body = '<div class="empty">原型内最高级</div>';
+  } else {
+    if(nx.will > 0) body += progRow('愿力值', u.willEarned, nx.will, ' 点');
+    if(nx.trust > 0) body += progRow('信任值', u.trust, nx.trust, '%');
+    if(nx.opc > 0) body += progRow('OPC 组合', u.opcCombos, nx.opc, ' 个');
+    if(nx.trial > 0) body += progRow('渡劫', u.passedTrials, nx.trial, ' 次', '已通过');
+  }
+  return '<div class="card pad c12">' +
+    '<div class="sec-h" style="margin:0 0 10px"><h3>晋级 ' + (nx ? nx.code + ' · ' + nx.name : '—') + '</h3>' +
+      '<a class="more" href="#/ladder" data-route="ladder">阶梯详情 ' + icon('arrowr') + '</a></div>' +
+    body +
+    '<div class="note" style="margin-top:12px">' +
+      (nx && nx.will === null && nx.trust === null
+        ? '这一级不设数值门槛，按「考核一票制」——只看渡劫结果。'
+        : '四项条件全部满足才晋级（就低不就高）。渡劫是硬条件，不是加分项。') + '</div>' +
+    '</div>';
+}
+
+function userOverviewHTML(u, withGates){
+  return '<div class="card pad c8">' +
+    '<div class="row between" style="margin-bottom:10px"><h3 style="font-family:var(--font-serif);font-size:15px;font-weight:600;letter-spacing:.05em">账户概览</h3><span class="tiny dim">等级读历史累计，不看余额</span></div>' +
+    '<div class="metrics m4" style="margin-top:0">' +
+      metric('OPC 组合', u.opcCombos, '个', 'G5 起卡数量') +
+      metric('核心任务', u.coreTasks, '个', '舞台门槛 >100') +
+      metric('已通过渡劫', u.passedTrials + ' / 3', '', '终劫待 M1 规则') +
+      metric('加入天数', u.days, '天', '注册至今') +
+    '</div>' +
+    (withGates ? stageGatesHTML(u) : '') +
+    '<div class="divider"></div>' +
+    '<div class="note">愿力是<b>累计量</b>，信任值是<b>比率</b>——两者分开存。三个月不活跃，信任值随统计窗下滑，H2 的「保持 90%」自动失效；刷任务也压不住信任那条线。</div>' +
+    '</div>';
+}
+
+function userTrialHTML(u){
+  return '<div class="card pad c4">' +
+    '<div class="row between" style="margin-bottom:2px"><h3 style="font-family:var(--font-serif);font-size:15px;font-weight:600;letter-spacing:.05em">渡劫</h3><span class="tag">' + u.passedTrials + ' / 3</span></div>' +
+    '<div class="trial-mini">' +
+      '<div class="tm done"><span class="n">01</span><span class="nm">首劫 · Z3→G1</span><span class="st">已通过</span></div>' +
+      '<div class="tm ' + (u.passedTrials >= 2 ? 'done' : 'now') + '"><span class="n">02</span><span class="nm">二劫 · G3→G4</span><span class="st">' + (u.passedTrials >= 2 ? '已通过' : '待报名') + '</span></div>' +
+      '<div class="tm lock"><span class="n">03</span><span class="nm">三劫 · G6→H1</span><span class="st">未解锁</span></div>' +
+    '</div>' +
+    '<div class="divider dash"></div>' +
+    '<div class="check-list" style="margin-top:0">' +
+      '<div class="check ' + (u.passedTrials >= 2 || u.opcCombos >= 2 ? 'ok' : '') + '"><span class="bx">' + icon('check') + '</span>≥ 2 个 OPC 组合<span class="need">' + u.opcCombos + ' / 2</span></div>' +
+      '<div class="check ok"><span class="bx">' + icon('check') + '</span>项目回款成功<span class="need">已验证</span></div>' +
+      '<div class="check ok"><span class="bx">' + icon('check') + '</span>分配无争议<span class="need">无申诉</span></div>' +
+    '</div>' +
+    '<a class="btn btn-sm btn-block" href="#/trial" data-route="trial" style="margin-top:12px">查看渡劫详情</a>' +
+    '</div>';
+}
+
+function userRevenueHTML(r){
+  var pp = function(v){ return r.P ? v / r.P * 100 : 0; };
+  var segs = [['seg-cost', r.cost, '成本'], ['seg-fee', r.fee, '管理'], ['seg-do', r.doPool, '做单'], ['seg-div', r.divPool, '分红']];
+  return '<div class="card pad c12">' +
+    '<div class="row between" style="margin-bottom:8px"><h3 style="font-family:var(--font-serif);font-size:15px;font-weight:600;letter-spacing:.05em">收益结构</h3><span class="tiny dim">P = ' + money(r.P) + '</span></div>' +
+    '<div class="money-bar" style="height:38px">' +
+      segs.map(function(s){
+        var w = pp(s[1]);
+        var narrow = w < (window.innerWidth < 1400 ? 12 : 5);
+        return '<div class="money-seg ' + s[0] + (narrow ? ' narrow' : '') + '" style="width:' + w.toFixed(2) + '%" title="' + s[2] + ' ' + s[1].toFixed(2) + '">' +
+          (narrow ? '<b style="font-size:9px">' + w.toFixed(0) + '%</b>'
+                  : '<b style="font-size:11px">' + s[1].toFixed(0) + '</b><span>' + s[2] + '</span>') + '</div>';
+      }).join('') +
+    '</div>' +
+    '<div class="metrics" style="grid-template-columns:1fr 1fr;margin-top:10px">' +
+      metric('可分基数 AD', money(r.ad), '', 'PV − 管理费') +
+      metric('平台实得', money(r.platformTotal), '', '管理费 + 净留存') +
+    '</div>' +
+    '<a class="btn btn-ghost btn-sm" href="#/revenue" data-route="revenue" style="margin-top:10px;width:100%">打开分账模拟器</a>' +
+    '</div>';
+}
+
+function userLedgerHTML(){
+  var sum = S.ledger.reduce(function(a, x){ return a + x.v; }, 0);
+  return '<div class="card pad c6 ledger">' +
+    '<div class="row between" style="margin-bottom:2px"><h3 style="font-family:var(--font-serif);font-size:15px;font-weight:600;letter-spacing:.05em">最近分账</h3><span class="tiny dim">合计 ' + money(sum) + '</span></div>' +
+    S.ledger.map(function(l){
+      return '<div class="lrow" style="padding:8px 0"><div class="grow"><div class="nm">' + l.k + '<i>' + l.d + '</i></div></div>' +
+        '<div class="val"><b>+' + l.v.toFixed(2) + '</b></div></div>';
+    }).join('') +
+    '</div>';
+}
+
+function userAuthedHTML(){
+  var u = S.user, idx = userLevelIndex(), lv = LEVELS[idx], nx = LEVELS[idx + 1];
+  var prog = levelProgress(idx);
+  var r = calcRevenue(S.rev.P, S.rev.PV, S.rev.lambda, S.rev.beta, S.rev.eta);
+  var missing = [];
+  if(nx){
+    if(nx.will > 0 && u.willEarned < nx.will) missing.push('愿力');
+    if(nx.trust > 0 && u.trust < nx.trust) missing.push('信任值');
+    if(nx.opc > 0 && u.opcCombos < nx.opc) missing.push('OPC 组合');
+    if(nx.trial > 0 && u.passedTrials < nx.trial) missing.push('渡劫');
+  }
+  var gapText = !nx ? '' : (missing.length === 0 ? ' · 条件已满足'
+    : (missing.length === 1 ? ' · 还差' + missing[0] : ' · 还差 ' + missing.length + ' 项条件'));
+
+  return userHeroHTML(u, lv, nx, gapText, prog) +
+    userNextHTML(u, nx) +
+    userOverviewHTML(u, true) +
+    userTrialHTML(u) +
+    '<div class="card pad c12"><div class="row between" style="margin-bottom:2px"><h3 style="font-family:var(--font-serif);font-size:15px;font-weight:600;letter-spacing:.05em">愿力与信任</h3><span class="tiny dim">近 11 周</span></div>' + trendChart() + '</div>' +
+    userRevenueHTML(r) +
+    userLedgerHTML();
+}
+
+function userGuestHTML(){
+  return '<section class="hero c12">' +
+      '<div class="eyebrow"><i></i>未登录</div>' +
+      '<div class="hero-id">' +
+        '<button class="avatar-btn guest" data-act="login-open" aria-label="登录">' + avatarHTML(58) + '</button>' +
+        '<div class="grow">' +
+          '<h2>未登录</h2>' +
+          '<div class="hero-addr" style="cursor:default"><span class="mono">未绑定 Web3 地址</span><span class="tag">Web3</span></div>' +
+        '</div>' +
+      '</div>' +
+      '<div class="sub">登录后这里显示<b>你个人</b>的等级、愿力、信任与分账；未登录一律以占位符代替。</div>' +
+      '<div class="hero-acts">' +
+        '<button class="btn btn-primary btn-sm" data-act="login-open">登录 / 注册</button>' +
+        '<span class="tiny dim">手机号（平台托管）或 MetaMask / OKX</span>' +
+      '</div>' +
+      '<div class="lvl-hero">' + ring(0, '—', '晋升进度', 84, 'ringGuest') +
+        '<div class="lgrow">' +
+          '<div class="code">LEVEL —</div>' +
+          '<div class="nm ph">—</div>' +
+          '<div class="st"><span class="tag">愿力 —</span><span class="tag">信任 —</span><span class="tag">OPC —</span></div>' +
+        '</div>' +
+      '</div>' +
+      '<div class="stat-strip">' +
+        '<div class="s"><span>愿力余额</span><b class="ph">—</b><i>登录后显示</i></div>' +
+        '<div class="s"><span>累计取得</span><b class="ph">—</b><i>登录后显示</i></div>' +
+        '<div class="s"><span>信任值</span><b class="ph">—</b><i>登录后显示</i></div>' +
+      '</div>' +
+    '</section>' +
+    '<div class="card pad c7">' +
+      '<div class="sec-h" style="margin:0 0 10px"><h3>晋级 —</h3><a class="more" href="#/ladder" data-route="ladder">阶梯详情 ' + icon('arrowr') + '</a></div>' +
+      '<div class="ph-block">登录后显示你的晋级条件与差距</div>' +
+    '</div>' +
+    '<div class="card pad c8">' +
+      '<div class="row between" style="margin-bottom:10px"><h3 style="font-family:var(--font-serif);font-size:15px;font-weight:600;letter-spacing:.05em">账户概览</h3><span class="tiny dim">登录后显示</span></div>' +
+      '<div class="metrics m4" style="margin-top:0">' +
+        metric('OPC 组合', '—', '个', '登录后显示') +
+        metric('核心任务', '—', '个', '登录后显示') +
+        metric('已通过渡劫', '—', '', '登录后显示') +
+        metric('加入天数', '—', '天', '登录后显示') +
+      '</div>' +
+      '<div class="divider"></div>' +
+      '<div class="note">愿力是<b>累计量</b>，信任值是<b>比率</b>——两者分开存，掉的是后者。这部分属于个人账户，登录后才读得到。</div>' +
+    '</div>' +
+  '<div class="card pad c4">' +
+      '<div class="row between" style="margin-bottom:2px"><h3 style="font-family:var(--font-serif);font-size:15px;font-weight:600;letter-spacing:.05em">渡劫</h3><span class="tag">— / 3</span></div>' +
+      '<div class="trial-mini">' +
+        '<div class="tm lock"><span class="n">01</span><span class="nm">首劫 · Z3→G1</span><span class="st">—</span></div>' +
+        '<div class="tm lock"><span class="n">02</span><span class="nm">二劫 · G3→G4</span><span class="st">—</span></div>' +
+        '<div class="tm lock"><span class="n">03</span><span class="nm">三劫 · G6→H1</span><span class="st">—</span></div>' +
+      '</div>' +
+      '<a class="btn btn-sm btn-block" href="#/trial" data-route="trial" style="margin-top:12px">看考核规则</a>' +
+    '</div>' +
+      '<div class="card pad c12">' +
+      '<div class="row between" style="margin-bottom:2px"><h3 style="font-family:var(--font-serif);font-size:15px;font-weight:600;letter-spacing:.05em">愿力与信任</h3><span class="tiny dim">近 11 周</span></div>' +
+      '<div class="ph-block" style="margin-top:10px">' + icon('chart') + '登录后显示你近 11 周的愿力与信任曲线</div>' +
+    '</div>' +
+    '<div class="card pad c12">' +
+      '<div class="row between" style="margin-bottom:8px"><h3 style="font-family:var(--font-serif);font-size:15px;font-weight:600;letter-spacing:.05em">收益结构</h3><span class="tiny dim">登录后显示</span></div>' +
+      '<div class="ph-block">登录后显示你在每笔订单里的分成结构</div>' +
+      '<a class="btn btn-ghost btn-sm" href="#/revenue" data-route="revenue" style="margin-top:10px;width:100%">先看公开的分配规则</a>' +
+    '</div>' +
+    '<div class="card pad c6">' +
+      '<div class="row between" style="margin-bottom:2px"><h3 style="font-family:var(--font-serif);font-size:15px;font-weight:600;letter-spacing:.05em">最近分账</h3><span class="tiny dim">—</span></div>' +
+      '<div class="empty">登录后显示你的分账记录</div>' +
+    '</div>';
+}
+
+function pageUser(){
+  var authed = !!S.auth;
+  return {html: '<div class="dash">' +
+    (authed ? userAuthedHTML() : userGuestHTML()) +
+    rulesHTML() + linksHTML() +
+    '</div>'};
+}
+
+/* ==========================================================================
+   登录：手机号（平台托管账户） / Web3 钱包（MetaMask · OKX）
+   ========================================================================== */
+const COUNTRIES = [
+  ['+86','中国'],['+852','中国香港'],['+886','中国台湾'],['+65','新加坡'],['+81','日本'],
+  ['+82','韩国'],['+1','美国 / 加拿大'],['+44','英国'],['+49','德国'],['+33','法国'],
+  ['+61','澳大利亚'],['+971','阿联酋'],['+91','印度'],['+55','巴西'],['+234','尼日利亚'],['+27','南非']
+];
+
+const AUTH = {tab:'phone', cc:'+86', phone:'', timer:null, eip6963:[]};
+
+function maskPhone(p){ return '•••• ' + String(p).slice(-4); }
+function shortAddr(a){ return String(a).slice(0, 6) + '…' + String(a).slice(-4); }
+function demoAddress(){
+  var hex = '0123456789abcdef', s = '0x';
+  for(var i = 0; i < 40; i++) s += hex[Math.floor(Math.random() * 16)];
+  return s;
+}
+
+function pickProvider(kind){
+  if(AUTH.eip6963.length){
+    var want = kind === 'okx' ? /okx|okex/i : /metamask/i;
+    var hit = AUTH.eip6963.find(function(x){
+      return want.test((x.info.rdns || '') + ' ' + (x.info.name || ''));
+    });
+    if(hit) return hit.provider;
+  }
+  var eth = window.ethereum;
+  var list = eth && Array.isArray(eth.providers) ? eth.providers : [];
+  if(kind === 'okx'){
+    return window.okxwallet || list.find(function(x){ return x.isOkxWallet; }) || null;
+  }
+  return list.find(function(x){ return x.isMetaMask && !x.isOkxWallet; }) ||
+    (eth && eth.isMetaMask && !eth.isOkxWallet ? eth : null);
+}
+
+function authBoot(){
+  try{
+    window.addEventListener('eip6963:announceProvider', function(e){
+      if(!AUTH.eip6963.find(function(x){ return x.info.uuid === e.detail.info.uuid; })){
+        AUTH.eip6963.push(e.detail);
+      }
+    });
+    window.dispatchEvent(new Event('eip6963:requestProvider'));
+  }catch(err){}
+}
+
+function phonePaneHTML(){
+  return '<label class="lbl">手机号</label>' +
+    '<div class="otp-row two">' +
+      '<select class="input" id="ccSel" aria-label="国际区号">' +
+        COUNTRIES.map(function(c){
+          return '<option value="' + c[0] + '"' + (c[0] === AUTH.cc ? ' selected' : '') + '>' + c[0] + ' ' + c[1] + '</option>';
+        }).join('') +
+      '</select>' +
+      '<input class="input" id="phoneIn" inputmode="tel" autocomplete="tel" placeholder="手机号码" value="' + (AUTH.phone || '') + '">' +
+    '</div>' +
+    '<label class="lbl" style="margin-top:12px">验证码</label>' +
+    '<div class="otp-row">' +
+      '<input class="input" id="codeIn" inputmode="numeric" maxlength="6" autocomplete="one-time-code" placeholder="6 位验证码">' +
+      '<button class="btn" id="codeBtn" data-act="send-code">获取验证码</button>' +
+    '</div>' +
+    '<button class="btn btn-primary btn-block" data-act="phone-login" style="margin-top:14px">登录 / 注册</button>' +
+    '<div class="auth-note">未注册的号码会自动创建账户，并开通<b>平台托管的 Web3 账户</b>——私钥由平台保管，可随时导出为自持。原型里验证码固定为 <b>123456</b>。</div>' +
+    '<div class="auth-or">或</div>' +
+    '<button class="btn btn-ghost btn-block" data-act="auth-tab" data-tab="wallet">连接 Web3 钱包</button>';
+}
+
+function walletPaneHTML(){
+  var mm = !!pickProvider('metamask'), okx = !!pickProvider('okx');
+  function row(kind, name, sub, det, color, letter){
+    return '<button class="wbtn" data-act="wallet-connect" data-w="' + kind + '">' +
+      '<span class="wico" style="background:' + color + '22;border:1px solid ' + color + '55">' +
+        '<b style="color:' + color + ';font-size:11px;letter-spacing:.02em">' + letter + '</b></span>' +
+      '<span class="grow"><b>' + name + '</b><span>' + sub + '</span></span>' +
+      '<span class="tag ' + (det ? 'tag-cyan' : '') + '">' + (det ? '已检测' : '未安装') + '</span>' +
+      '</button>';
+  }
+  return row('metamask', 'MetaMask', '浏览器插件 · EIP-1193', mm, '#f5841f', 'MM') +
+    row('okx', 'OKX Wallet', '插件或 App 内置浏览器', okx, '#e9f4f1', 'OK') +
+    '<div class="auth-note">连接后用钱包签名登录，私钥不离开你的设备。平台同时监听 <b>EIP-6963</b>，两个钱包都装时按 rdns 分流，不会互相覆盖；未检测到插件时会用演示地址走完整流程。</div>' +
+    '<div class="auth-or">或</div>' +
+    '<button class="btn btn-ghost btn-block" data-act="auth-tab" data-tab="phone">手机号 + 平台托管账户</button>';
+}
+
+function renderAuthPane(){
+  var pane = document.getElementById('authPane');
+  if(!pane) return;
+  pane.innerHTML = AUTH.tab === 'phone' ? phonePaneHTML() : walletPaneHTML();
+  document.querySelectorAll('#authTabs [data-tab]').forEach(function(b){
+    b.classList.toggle('on', b.dataset.tab === AUTH.tab);
+  });
+}
+
+function openAuth(tab){
+  AUTH.tab = tab || 'phone';
+  var wrap = document.getElementById('authWrap');
+  if(!wrap) return;
+  wrap.hidden = false;
+  document.body.style.overflow = 'hidden';
+  renderAuthPane();
+}
+function closeAuth(){
+  var wrap = document.getElementById('authWrap');
+  if(wrap) wrap.hidden = true;
+  document.body.style.overflow = '';
+  if(AUTH.timer){ clearInterval(AUTH.timer); AUTH.timer = null; }
+}
+
+function sendCode(){
+  var inp = document.getElementById('phoneIn');
+  var phone = inp ? inp.value.replace(/\D/g, '') : '';
+  if(phone.length < 6){ toast('请输入有效手机号'); return; }
+  var cc = document.getElementById('ccSel');
+  AUTH.cc = cc ? cc.value : AUTH.cc;
+  AUTH.phone = inp.value;
+  toast('验证码已发送 · 演示码 123456');
+  var btn = document.getElementById('codeBtn');
+  var n = 60;
+  if(btn){ btn.disabled = true; btn.textContent = n + 's 后重发'; }
+  if(AUTH.timer) clearInterval(AUTH.timer);
+  AUTH.timer = setInterval(function(){
+    n--;
+    var b = document.getElementById('codeBtn');
+    if(!b){ clearInterval(AUTH.timer); AUTH.timer = null; return; }
+    if(n <= 0){
+      clearInterval(AUTH.timer); AUTH.timer = null;
+      b.disabled = false; b.textContent = '获取验证码';
+    } else {
+      b.textContent = n + 's 后重发';
+    }
+  }, 1000);
+}
+
+function phoneLogin(){
+  var inp = document.getElementById('phoneIn');
+  var code = document.getElementById('codeIn');
+  var cc = document.getElementById('ccSel');
+  var phone = inp ? inp.value.replace(/\D/g, '') : '';
+  if(phone.length < 6){ toast('请输入有效手机号'); return; }
+  if(!code || !/^\d{6}$/.test(code.value)){ toast('请输入 6 位验证码'); return; }
+  finishLogin({
+    type: 'phone',
+    cc: cc ? cc.value : AUTH.cc,
+    phone: phone,
+    wallet: '平台托管账户',
+    address: demoAddress(),
+    demo: true
+  });
+}
+
+function connectWallet(kind){
+  var name = kind === 'okx' ? 'OKX Wallet' : 'MetaMask';
+  var p = pickProvider(kind);
+  if(!p){
+    toast(name + ' 未检测到 · 原型用演示地址完成连接');
+    finishLogin({type:'wallet', wallet:name, address:demoAddress(), demo:true});
+    return;
+  }
+  Promise.resolve(p.request({method:'eth_requestAccounts'})).then(function(accs){
+    finishLogin({type:'wallet', wallet:name, address:(accs && accs[0]) || demoAddress(), demo:false});
+  }).catch(function(e){
+    var msg = (e && e.message) || '';
+    if((e && e.code === 4001) || /reject|denied|cancel|拒绝/i.test(msg)) toast('已取消连接');
+    else toast('连接失败：' + (msg || '未知错误'));
+  });
+}
+
+function finishLogin(data){
+  data.at = '2026-11-12';
+  S.auth = data;
+  saveState();
+  closeAuth();
+  render();
+  toast('登录成功 · ' + (data.type === 'phone' ? '平台托管账户已开通' : data.wallet + ' 已连接'));
+}
+
+function logout(){
+  S.auth = null;
+  saveState();
+  render();
+  toast('已退出登录');
+}
+
+function requireLogin(msg){
+  if(S.auth) return true;
+  openAuth('phone');
+  toast(msg || '请先登录');
+  return false;
+}
+
+/* ==========================================================================
+   个人资料：默认小龙形象 · 头像与昵称 · 地址 · 断开连接
+   ========================================================================== */
+var DRAGON = '<svg viewBox="0 0 64 64" aria-hidden="true">' +
+  '<path d="M18 21 13 9l12 7z" fill="#08221e" opacity=".62"/>' +
+  '<path d="M46 21 51 9 39 16z" fill="#08221e" opacity=".62"/>' +
+  '<ellipse cx="24" cy="33" rx="4.3" ry="5.2" fill="#08221e"/>' +
+  '<ellipse cx="40" cy="33" rx="4.3" ry="5.2" fill="#08221e"/>' +
+  '<circle cx="25.5" cy="31.4" r="1.6" fill="#eafff9"/>' +
+  '<circle cx="41.5" cy="31.4" r="1.6" fill="#eafff9"/>' +
+  '<path d="M27 42c1.6 2.4 3.4 3.4 5 3.4s3.4-1 5-3.4" stroke="#08221e" stroke-width="2.2" fill="none" stroke-linecap="round"/>' +
+  '<circle cx="16.6" cy="40" r="3.2" fill="#ff9db3" opacity=".4"/>' +
+  '<circle cx="47.4" cy="40" r="3.2" fill="#ff9db3" opacity=".4"/>' +
+  '</svg>';
+
+var PROFILE = {avatar: null};
+
+function avatarHTML(size, cls){
+  var s = size || 56, extra = cls ? ' ' + cls : '';
+  if(S.user && S.user.avatar){
+    return '<span class="avatar-img' + extra + '" style="width:' + s + 'px;height:' + s + 'px">' +
+      '<img src="' + S.user.avatar + '" alt="头像"></span>';
+  }
+  return '<span class="avatar-def' + extra + '" style="width:' + s + 'px;height:' + s + 'px">' + DRAGON + '</span>';
+}
+
+function openProfile(){
+  if(!S.auth){ openAuth('phone'); return; }
+  PROFILE.avatar = null;
+  var box = document.getElementById('editAvBox');
+  if(box) box.innerHTML = avatarHTML(72);
+  var nick = document.getElementById('nickIn');
+  if(nick) nick.value = S.user.name || '';
+  var wrap = document.getElementById('profileWrap');
+  if(wrap){ wrap.hidden = false; document.body.style.overflow = 'hidden'; }
+}
+function closeProfile(){
+  var wrap = document.getElementById('profileWrap');
+  if(wrap) wrap.hidden = true;
+  if(document.getElementById('authWrap') && !document.getElementById('authWrap').hidden) return;
+  document.body.style.overflow = '';
+}
+
+function readAvatar(file, cb){
+  var reader = new FileReader();
+  reader.onload = function(){
+    var img = new Image();
+    img.onload = function(){
+      var c = document.createElement('canvas');
+      c.width = c.height = 160;
+      var ctx = c.getContext('2d');
+      var side = Math.min(img.width, img.height);
+      ctx.drawImage(img, (img.width - side) / 2, (img.height - side) / 2, side, side, 0, 0, 160, 160);
+      try{ cb(c.toDataURL('image/png')); }catch(err){ cb(reader.result); }
+    };
+    img.onerror = function(){ toast('这张图片读不出来，换一张试试'); };
+    img.src = reader.result;
+  };
+  reader.onerror = function(){ toast('读取文件失败'); };
+  reader.readAsDataURL(file);
+}
+
+function saveProfile(){
+  var nick = (document.getElementById('nickIn') || {}).value || '';
+  nick = nick.trim();
+  if(!nick){ toast('昵称不能为空'); return; }
+  if(nick.length > 16) nick = nick.slice(0, 16);
+  S.user.name = nick;
+  if(PROFILE.avatar) S.user.avatar = PROFILE.avatar;
+  saveState();
+  closeProfile();
+  render();
+  toast('资料已更新 · ' + S.user.name);
+}
+
+function disconnectAccount(){
+  if(!S.auth) return;
+  var isWallet = S.auth.type === 'wallet';
+  openSheet(isWallet ? '断开钱包连接' : '退出登录',
+    (isWallet ? '断开后需要重新连接钱包才能继续接单、兑换与查看账户。' : '退出后需要重新登录才能继续接单、兑换与查看账户。') +
+    '本机的演示数据（任务、兑换、分账参数）会保留。',
+    '断开', function(){
+      logout();
+      toast(isWallet ? '钱包已断开' : '已退出登录');
+    }, '取消');
+}
+
+function copyAddr(){
+  if(!S.auth) return;
+  var addr = S.auth.address || '';
+  var done = function(){ toast('地址已复制 · ' + shortAddr(addr)); };
+  if(navigator.clipboard && navigator.clipboard.writeText){
+    navigator.clipboard.writeText(addr).then(done).catch(function(){ toast('复制失败，请手动选择地址'); });
+  } else {
+    toast('地址：' + addr);
+  }
+}
+
+
+// @@PAGES@@
+
+boot();
+</script>
+</body>
+</html>

@@ -1,0 +1,12 @@
+{
+  "name": "trc-contracts",
+  "private": true,
+  "version": "0.1.0",
+  "description": "TRC 合约层示例合约与编译脚本",
+  "scripts": {
+    "build": "node compile.mjs"
+  },
+  "devDependencies": {
+    "solc": "0.8.26"
+  }
+}

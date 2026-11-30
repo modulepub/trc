@@ -1,0 +1,94 @@
+[
+ {
+  "name": "V01",
+  "desc": "空状态树根",
+  "expect": {
+   "state_root": "6155289130893872355eac98042d22aefa2c2e708bea169402760e3b55f9a2dc"
+  }
+ },
+ {
+  "name": "V02",
+  "desc": "单账户 A balance=1000 nonce=0",
+  "expect": {
+   "state_root": "224ac1ef96accb947a80e62180e0e3bef887300171e93508bb73a7546d68a7ee"
+  }
+ },
+ {
+  "name": "V03",
+  "desc": "A 1000 + B 2000",
+  "expect": {
+   "state_root": "60ab588bca16a9885239dcccdd81eb80c9dacf9cfa1870c8b58e0b46d5baf9f5"
+  }
+ },
+ {
+  "name": "V04",
+  "desc": "同键覆盖 1000 -> 999",
+  "expect": {
+   "state_root_before": "224ac1ef96accb947a80e62180e0e3bef887300171e93508bb73a7546d68a7ee",
+   "state_root_after": "41be2aba75418ddc0b786ae4f9af91785c9541f5164b78b68354b4f651e9f608"
+  }
+ },
+ {
+  "name": "V05",
+  "desc": "A->B 100，手续费 84000",
+  "expect": {
+   "txid": "64aaf6c48a5f5577c732ac34538e3cce7c18dc5ccb5de1965761f768c2132a9e",
+   "tx_root": "64aaf6c48a5f5577c732ac34538e3cce7c18dc5ccb5de1965761f768c2132a9e",
+   "state_root": "69c43ccd1f2d5cc6490ba84d8741c043a68df31068ee551b6aaf21f20a2eaeaf",
+   "block_hash": "b8d99d4fb5e9128621f6ed9109854d81a59ee99fe91cede34ac91c3ba7825299",
+   "gas_used": 1450
+  }
+ },
+ {
+  "name": "V06",
+  "desc": "同账户 nonce 0 / 1 的 txid",
+  "expect": {
+   "txid_nonce0": "c4c0e5087e6348a3ef189d799b8470b8a4dc8e4bd91938cfb4027f7836ea7b72",
+   "txid_nonce1": "db02a64013eb74cc75c3d4943c0566a9b466e81d0df9b5f06520bed58aee1ca8"
+  }
+ },
+ {
+  "name": "V07",
+  "desc": "两笔执行后",
+  "expect": {
+   "state_root": "c1b7609bacce561b95350a75bed48f5312dd625dbbdc9a697b8cda91ab2a7bdb",
+   "gas_used": 2900,
+   "A": [
+    997999000000000000000,
+    2
+   ]
+  }
+ },
+ {
+  "name": "V08",
+  "desc": "余额差 1 个单位：扣 gas、转账失败、交易仍入块",
+  "expect": {
+   "state_root": "127209a6573c156de6d8cd007e0f7245c6766a051414cfd9f29bee7d332beafd",
+   "state_root_after": "a9a81161807f53b52238637436ee5ea87ac0355e92d6425cba26f330682058a5",
+   "gas_used": 1450,
+   "accepted": 1,
+   "A": [
+    99,
+    1
+   ]
+  }
+ },
+ {
+  "name": "V09",
+  "desc": "满块截断",
+  "expect": {
+   "max_tx": 20689,
+   "gas_used": 29999050,
+   "leftover": 950
+  }
+ },
+ {
+  "name": "V10",
+  "desc": "创世 chain_id=7001",
+  "expect": {
+   "state_root": "60ab588bca16a9885239dcccdd81eb80c9dacf9cfa1870c8b58e0b46d5baf9f5",
+   "block_hash": "c8e19e6dc60012cbfc5329ffec7796b2d618b4cbd2595022acb4b05877f07027",
+   "empty_root": "6155289130893872355eac98042d22aefa2c2e708bea169402760e3b55f9a2dc"
+  }
+ }
+]
