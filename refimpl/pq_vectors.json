@@ -38,5 +38,21 @@
       "mean_ms": 13.58,
       "n": 10
     }
+  },
+  "bench_openssl": {
+    "tool": "OpenSSL 4.1.1",
+    "platform": "Windows x64, Intel Core i5-11320H @ 3.20GHz",
+    "mldsa65": {
+      "keygen_us": 74,
+      "sign_us": 203,
+      "verify_us": 43
+    },
+    "ecdsa_p256_verify_us": 54,
+    "gas_mldsa65_verify": 400,
+    "capacity_2mb": {
+      "normal": 308,
+      "first_use": 239
+    },
+    "note": "verify 43us is comparable to P-256 54us; gas stays 400. PQ cost is bytes, not verify CPU. P-256 is a secp256k1 proxy."
   }
 }
