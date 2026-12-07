@@ -30,6 +30,7 @@
     refimpl/test_m0_4.py                 1000 块重放，20 项，并写检查点
     refimpl/m0_ref.mjs                   JavaScript 第二实现，8 项向量 + 10 个检查点
     refimpl/m0_replay_checkpoints.json   重放检查点：test_m0_4.py 的产物，m0_ref.mjs 的输入
+    refimpl/pq_vectors.json             ML-DSA-65 + DID 向量（v4.4；纯 Python 生成，仅做正确性）
 
     python refimpl/gen_vectors.py    # 重新生成向量，结果应与已提交的一致
     python refimpl/test_m0.py        # 期望 22 PASS
@@ -37,6 +38,8 @@
     node   refimpl/m0_ref.mjs        # 期望 8 + 10 PASS
 
 三个全绿，说明编码、状态树、执行三处没有分歧。
+
+`refimpl/pq_vectors.json` 是 v4.4 的 ML-DSA-65/DID 向量，用纯 Python 参考实现生成（确定性签名）；它只做正确性，不做性能基准，也不替代 C 库的 gas 校准。
 
 若 `python` 不在 PATH（Windows 常见，会落到 Microsoft Store 别名并返回 9009），用解释器全路径跑同一条命令。
 
