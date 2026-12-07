@@ -4,21 +4,20 @@
 
 ## 目录
 
-    docs/       规范、规格、执行文档、复盘、测试向量
+    docs/       规范、规格、复盘、测试向量
     refimpl/    M0 参考实现、向量生成器、两套自检、第二实现
 
 ## 文档
 
 | 文件 | 地位 | 说明 |
 |---|---|---|
-| docs/WEB3核心技术的一种实现：时间长河共识算法（TRC, Time-River Consensus）.md | **唯一规范来源** | 讲解稿 + 白皮书 + §12 决策记录 |
-| docs/TRC-M0-规格.md | 规范附件 | 编码规则、状态树、证明格式、十个测试向量 |
-| docs/TRC-执行文档.md | 执行 | 分层、选型判据、里程碑、风险；规范性内容一律指向白皮书 |
-| docs/TRC-技术选型建议.md | 决策草案 | 合约语言与主体语言的两条建议 |
-| docs/TRC-复盘.md | 复盘 | v4.1 的问题清单、闭环记录与未办事项 |
+| docs/共识算法/TRC-v4.4.md | **唯一规范来源** | 概念 + 实现规范 + 工程实现 + §13 后量子/DID（v4.4） |
+| docs/节点浏览器测/TRC-M0-规格.md | 规范附件 | 编码规则、状态树、证明格式、十个测试向量 |
 | docs/m0_vectors.json | 规范附件 | 十个测试向量，实现必须逐字节对上 |
+| docs/节点浏览器测/TRC-复盘.md | 复盘 | v4.1 的问题清单、闭环记录与未办事项 |
+| docs/节点浏览器测/TRC-技术选型建议.md | 决策草案 | 合约语言与主体语言的两条建议 |
 
-冲突时以白皮书为准。执行文档不重复定义规则。
+冲突时以 `TRC-v4.4.md` 的**第二部分（实现规范）**为准。v4.2 的两份白皮书副本与《TRC-执行文档》已移入 `docs/archive/v4.2/`，仅作对照。
 
 ## 参考实现与自检
 
@@ -44,8 +43,6 @@
 
     devnode/server.py        可运行的单节点（Python）：创世、转账执行、出块、RPC
     devnode/fund.py          给指定地址打 TRC（用创世钥走 prepare → personal_sign → submit）
-    node/                    Rust 版节点源码（同规则，本机暂不能编译，见下）
-    node/src/ui.html         浏览与节点台界面（两个节点共用这一份）
 
 启动：
 
@@ -54,9 +51,11 @@
 
 给地址打币：`python devnode/fund.py <地址> <TRC>`
 
-RPC 是 JSON：`POST /rpc`，`{"method":"status"|"blocks"|"block"|"tx"|"txs"|"account"|"send"|"mine","params":{…}}`。
+RPC 是 JSON：`POST /rpc`，`{"method":"status"|"blocks"|"block"|"tx"|"txs"|"account"|"prepare"|"submit"|"mine","params":{…}}`。
 
-**创世私钥只落在本地文件里，已加入 .gitignore，不会入库。**
+**创世私钥只落在本地文件里；当前 `devnode/genesis-key.json` 仍被 git 跟踪，公开仓库前必须移除并轮换。**
+
+Rust 版节点（`node/`）尚未入库；当前只有 Python devnode。
 
 本目录只放区块链源码。前端不放在这里。
 
@@ -69,6 +68,7 @@ RPC 是 JSON：`POST /rpc`，`{"method":"status"|"blocks"|"block"|"tx"|"txs"|"ac
 ## 当前进度
 
 - M0：编码与状态树冻结，向量已定，参考实现与三套自检可复现（22 / 20 / 8+10）。
-- M1-lite：单节点可跑（创世、转账、出块、RPC）；抽签仍按 N=1 退化，未写多节点抽签与网络层。
-- 未做：多节点抽签、gossip 与消息格式、合约层（M4）、证明确认界面。
-- M1 起：待启动。前置决策见白皮书 §12。
+- v4.4：签名改 ML-DSA-65，账户标识改 `did:trc`（DID）；新增 §13（示例、参数、迁移、优化）；网络层规范保留在 §4.13 / §E2.4。实现与测试向量另行推进。
+- M1-lite：单节点可跑（创世、转账、出块、RPC）；抽签仍按 N=1 退化；网络层实现未开始。
+- 未做：多节点抽签、网络层实现、合约层（M4）、证明确认界面。
+- M1 起：待启动。前置决策见 v4.4 §12。
