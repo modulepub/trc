@@ -18,7 +18,7 @@
 
 **示例：**
 
-    did:trc:zQmQH8SX2okEBGqVANPrLihEGD9FWrBzzEqv3Q7daRdyVyg
+    did:trc:zQmRxjz7AQYFMzSSamFB8TpKAmcLMeb9AA4cghEngNpRC6C
     did:trc:zQmUiNo62q6WwfsCNYJgr3pM89h8KyXMDFfBVwajoFbqnJv
 
 保留 DID：`did:trc:system`，只用于系统交易，不对应任何公钥。
@@ -28,19 +28,19 @@
 ```json
 {
   "@context": ["https://www.w3.org/ns/did/v1"],
-  "id": "did:trc:zQmQH8SX2okEBGqVANPrLihEGD9FWrBzzEqv3Q7daRdyVyg",
+  "id": "did:trc:zQmRxjz7AQYFMzSSamFB8TpKAmcLMeb9AA4cghEngNpRC6C",
   "verificationMethod": [{
-    "id": "did:trc:zQmQH8SX2okEBGqVANPrLihEGD9FWrBzzEqv3Q7daRdyVyg#ml-dsa-65",
+    "id": "did:trc:zQmRxjz7AQYFMzSSamFB8TpKAmcLMeb9AA4cghEngNpRC6C#ml-dsa-65",
     "type": "JsonWebKey2020",
-    "controller": "did:trc:zQmQH8SX2okEBGqVANPrLihEGD9FWrBzzEqv3Q7daRdyVyg",
+    "controller": "did:trc:zQmRxjz7AQYFMzSSamFB8TpKAmcLMeb9AA4cghEngNpRC6C",
     "publicKeyJwk": {
       "kty": "AKP",
       "alg": "ML-DSA-65",
       "pub": "<base64url(1952 B)>"
     }
   }],
-  "authentication": ["did:trc:zQmQH8SX2okEBGqVANPrLihEGD9FWrBzzEqv3Q7daRdyVyg#ml-dsa-65"],
-  "assertionMethod": ["did:trc:zQmQH8SX2okEBGqVANPrLihEGD9FWrBzzEqv3Q7daRdyVyg#ml-dsa-65"]
+  "authentication": ["did:trc:zQmRxjz7AQYFMzSSamFB8TpKAmcLMeb9AA4cghEngNpRC6C#ml-dsa-65"],
+  "assertionMethod": ["did:trc:zQmRxjz7AQYFMzSSamFB8TpKAmcLMeb9AA4cghEngNpRC6C#ml-dsa-65"]
 }
 ```
 
