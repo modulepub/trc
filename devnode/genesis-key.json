@@ -1,6 +1,0 @@
-{
- "private_key": "a3fe95e58dd45e7cd85ff835ed16049a02becdfc77625afddbdcae43cbb27ff7",
- "public_key_compressed": "03200d8f25162245ff95e45a00ff8491be8d1a30d1c0b05008414717c9982b67a2",
- "address": "e37a86b3ccad82849c42d870bb3210164cd8102a",
- "note": "TRC 创世私钥。仅供本地开发，任何公开环境都不要使用。"
-}

@@ -4,8 +4,10 @@
 
 ## 目录
 
-    docs/       规范、规格、复盘、测试向量
-    refimpl/    M0 参考实现、向量生成器、两套自检、第二实现
+    docs/            规范、规格、复盘、测试向量
+    refimpl/         M0 参考实现、向量生成器、两套自检、第二实现
+    devnode/         可运行的单节点（Python）：创世、转账执行、出块、合约 EVM、RPC
+    contracts/       合约层：GC份额 / GC股本 / GC分润（GCC 模式移植），编译、部署、自检
 
 ## 文档
 
@@ -19,6 +21,7 @@
 | docs/节点浏览器测/TRC-文档复盘-2026-12.md | 复盘 | 文档合并、v4.4 后量子/DID、版本与发布过程 |
 | docs/节点浏览器测/TRC-技术选型建议.md | 决策草案 | 合约语言与主体语言的两条建议 |
 | docs/共识算法/TRC联盟链落地方案：许可准入·保证金质押·分层隐私（TRC-C, Time-River Consortium）.md | 方案 | 联盟链改造：准入、保证金、分层隐私（非规范，保留作参考） |
+| contracts/README.md | 合约层 | GC份额 / GC股本 / GC分润 的口径、编译、部署、自检 |
 
 冲突时以 `TRC-v4.4.md` 的**第二部分（实现规范）**为准。v4.2 的两份白皮书副本与《TRC-执行文档》已移入 `docs/archive/v4.2/`，仅作对照。
 
@@ -48,6 +51,9 @@
 ## 本地节点
 
     devnode/server.py        可运行的单节点（Python）：创世、转账执行、出块、RPC
+    devnode/evm.py           受限 EVM：跨合约调用、合约账户余额、按帧回滚
+    devnode/trc_keccak.py    keccak256（EVM 地址与 EIP-191 验签共用）
+    devnode/trc_sig.py       secp256k1 签名与地址派生（节点、部署、测试共用）
     devnode/fund.py          给指定地址打 TRC（用创世钥走 prepare → personal_sign → submit）
 
 启动：
@@ -57,13 +63,40 @@
 
 给地址打币：`python devnode/fund.py <地址> <TRC>`
 
-RPC 是 JSON：`POST /rpc`，`{"method":"status"|"blocks"|"block"|"tx"|"txs"|"account"|"prepare"|"submit"|"mine","params":{…}}`。
+RPC 是 JSON：`POST /rpc`，`{"method":"status"|"blocks"|"block"|"tx"|"txs"|"account"|"prepare"|"submit"|"check_sig"|"contracts"|"contract"|"time"|"advance_time"|"mine","params":{…}}`。
+`advance_time` 只给开发用：推进合约区块时间，跑质押解锁与投票期限。
 
-**创世私钥只落在本地文件里；当前 `devnode/genesis-key.json` 仍被 git 跟踪，公开仓库前必须移除并轮换。**
+**创世私钥只落在本地 `devnode/genesis-key.json`（已加入 .gitignore）；它在早期提交里进过仓库，公开仓库前必须移除并轮换。**
 
 Rust 版节点（`node/`）尚未入库；当前只有 Python devnode。
 
 本目录只放区块链源码。前端不放在这里。
+
+## 合约层（GC 模式）
+
+`contracts/` 把 `D:\workspace\gc` 的 GCC 模式移植到 TRC，业务规则仍以 `gc/chain/docs/白皮书.md` 为准。改名口径：
+
+- 币名 **GC份额**（`name = "GC份额"`、`symbol = "GC"`、6 位、固定 2 亿枚，无增发）；
+- 股本池 **GC股本**（`GCExchange.gcEquity`）；
+- 分红池 **GC分润**（`GCExchange.gcProfit`，单地址可领取 `gcProfitOf`）。
+
+TRC 不提供代理升级，所以这一套**部署即定稿**：没有 ERC1967、没有 `initialize`。合约清单与完整口径见 [contracts/README.md](contracts/README.md)。
+
+```powershell
+cd contracts
+pnpm install              # 首次
+pnpm build                # solc 0.8.26 / runs 1 / viaIR / paris，runtime ≤ 24576 字节
+
+cd ..
+python devnode/server.py  # 另一个窗口
+python contracts/deploy.py        # 部署 + 上线对账
+python contracts/smoke_rpc.py     # 普通用户钱包自己签名兑入
+
+python devnode/test_evm.py        # EVM 指令集自检（14 项）
+python contracts/test_gc.py       # 四期业务自检（54 项）
+```
+
+四期：p1 资产与分润、p2 担保与借用投票、p3 破产清算、p4 创业成功/终止服务公司/积分。
 
 ## 生产文件与临时文件
 
@@ -76,5 +109,6 @@ Rust 版节点（`node/`）尚未入库；当前只有 Python devnode。
 - M0：编码与状态树冻结，向量已定，参考实现与三套自检可复现（22 / 20 / 8+10）。
 - v4.4：签名改 ML-DSA-65，账户标识改 `did:trc`（DID）；新增 §3.9 示例、§8.8 迁移、§10.1 优化；网络层规范保留在 §4.13 / §E2.4。实现另行推进；向量见 `refimpl/pq_vectors.json`。
 - M1-lite：单节点可跑（创世、转账、出块、RPC）；抽签仍按 N=1 退化；网络层实现未开始。
-- 未做：多节点抽签、网络层实现、合约层（M4）、证明确认界面。
+- M4-lite：合约层落地。devnode EVM 补上跨合约调用、合约账户余额、区块时间与回滚；GC 合约（GC份额 / GC股本 / GC分润）编译、部署、对账、四期自检与 RPC 冒烟全绿。
+- 未做：多节点抽签、网络层实现、把区块时间写进区块头、证明确认界面。
 - M1 起：待启动。前置决策见 v4.4 §12。

@@ -1,0 +1,15 @@
+# 依赖与字节码
+node_modules/
+__pycache__/
+*.pyc
+
+# 本地链状态与创世私钥：只在本机存在，绝不入库
+devnode/chain.json
+devnode/genesis-key.json
+
+# 本地部署地址（随节点与环境变化）
+contracts/build/deployments*.json
+
+# 临时文件
+.temp/
+*.bak

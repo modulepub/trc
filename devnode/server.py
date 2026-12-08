@@ -1,7 +1,9 @@
 """TRC 单节点（参考实现，用于本地部署与演示）。
 
 复用 refimpl/trc_m0.py 的编码与状态树，保证与十个测试向量同一套字节规则。
-合约层未实现；名称索引（0x08）按白皮书预留。
+合约层：evm.py 提供受限 EVM（跨合约调用、合约账户余额、日志、按帧回滚）。
+区块时间由「墙钟 + clock_offset」给出，只增不减；开发用 rpc advance_time 推进。
+名称索引（0x08）按白皮书预留。
 """
 import hashlib, hmac, json, os, sys, threading, time, urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -9,7 +11,8 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 sys.path.insert(0, os.path.join(ROOT, "refimpl"))
-from evm import EVM
+from evm import EVM, Host
+from trc_keccak import keccak256
 from trc_m0 import (H, EMPTY, EMPTY_ROOT, GAS_TRANSFER, COEFFICIENT, GAS_BLOCK,
                     acct_key, enc_acct, enc_header, enc_tx, leaf_hash, smt_root,
                     txid, tx_root_of, ZERO32, u32, u64, u128)
@@ -21,7 +24,7 @@ GENESIS_STAKE = 10 ** 22         # 10,000 TRC
 TOLERANCE_MS = 120_000        # 顺位监督的忍耐值：现实时间 2 分钟（实现锚定，不进共识）
 MIN_STAKE = 10 ** 21          # 最低质押：1,000 笔转账的手续费（≈1,000 TRC）
 ADMIT_TTL = 100               # 受理指令的有效高度窗口
-CONTRACT_GAS = 200_000        # 合约部署/调用的 gas_limit（预付上限，按实际执行扣费）
+CONTRACT_GAS = 3_000_000      # 合约部署/调用的 gas_limit（预付上限，按实际执行扣费；复杂调用要留余量）
 DEPLOY_BASE = 64_000          # 部署基础 gas（§7.9.3：1 KB 代码约 64,000）
 CALL_BASE = 21_000            # 调用基础 gas
 LOCK = threading.Lock()
@@ -30,155 +33,9 @@ os.makedirs(DATA_DIR, exist_ok=True)
 KEY_FILE = os.path.join(DATA_DIR, "genesis-key.json")
 CHAIN_FILE = os.path.join(DATA_DIR, "chain.json")
 
-# ---------------- secp256k1（纯 Python，够本地用） ----------------
-P = 2 ** 256 - 2 ** 32 - 977
-N = 0xFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFEBAAEDCE6AF48A03BBFD25E8CD0364141
-GX = 0x79BE667EF9DCBBAC55A06295CE870B07029BFCDB2DCE28D959F2815B16F81798
-GY = 0x483ADA7726A3C4655DA4FBFC0E1108A8FD17B448A68554199C47D08FFB10D4B8
-
-
-def _add(p, q):
-    if p is None: return q
-    if q is None: return p
-    if p[0] == q[0] and (p[1] + q[1]) % P == 0: return None
-    if p == q:
-        l = 3 * p[0] * p[0] * pow(2 * p[1], P - 2, P) % P
-    else:
-        l = (q[1] - p[1]) * pow(q[0] - p[0], P - 2, P) % P
-    x = (l * l - p[0] - q[0]) % P
-    return (x, (l * (p[0] - x) - p[1]) % P)
-
-
-def _mul(k, p):
-    r = None
-    while k:
-        if k & 1: r = _add(r, p)
-        p = _add(p, p)
-        k >>= 1
-    return r
-
-
-def pub_compressed(priv):
-    x, y = _mul(priv, (GX, GY))
-    return bytes([2 + (y & 1)]) + x.to_bytes(32, "big")
-
-
-def sign(priv, digest: bytes):
-    z = int.from_bytes(digest, "big") % N
-    while True:
-        k = int.from_bytes(os.urandom(32), "big") % N
-        if k == 0: continue
-        R = _mul(k, (GX, GY))
-        r = R[0] % N
-        if r == 0: continue
-        s = (pow(k, N - 2, N) * (z + r * priv)) % N
-        if s == 0: continue
-        recid = (R[1] & 1) | (2 if R[0] >= N else 0)
-        if s > N // 2:
-            s = N - s
-            recid ^= 1
-        return r.to_bytes(32, "big") + s.to_bytes(32, "big") + bytes([recid])
-
-
-def recover(digest: bytes, sig65: bytes):
-    r = int.from_bytes(sig65[:32], "big")
-    s = int.from_bytes(sig65[32:64], "big")
-    recid = sig65[64]
-    x = r + (N if recid & 2 else 0)
-    if x >= P: return None
-    y2 = (pow(x, 3, P) + 7) % P
-    y = pow(y2, (P + 1) // 4, P)
-    if (y * y) % P != y2: return None
-    if (y & 1) != (recid & 1): y = P - y
-    R = (x, y)
-    z = int.from_bytes(digest, "big") % N
-    rinv = pow(r, N - 2, N)
-    q = _add(_mul(s * rinv % N, R), _mul((-z * rinv) % N, (GX, GY)))
-    return bytes([2 + (q[1] & 1)]) + q[0].to_bytes(32, "big")
-
-
-# ---------------- keccak256（EVM 地址与 EIP-191 验签） ----------------
-_RC = [0x0000000000000001, 0x0000000000008082, 0x800000000000808A, 0x8000000080008000,
-       0x000000000000808B, 0x0000000080000001, 0x8000000080008081, 0x8000000000008009,
-       0x000000000000008A, 0x0000000000000088, 0x0000000080008009, 0x000000008000000A,
-       0x000000008000808B, 0x800000000000008B, 0x8000000000008089, 0x8000000000008003,
-       0x8000000000008002, 0x8000000000000080, 0x000000000000800A, 0x800000008000000A,
-       0x8000000080008081, 0x8000000000008080, 0x0000000080000001, 0x8000000080008008]
-_ROT = [0, 1, 62, 28, 27, 36, 44, 6, 55, 20, 3, 10, 43, 25, 39,
-        41, 45, 15, 21, 8, 18, 2, 61, 56, 14]
-_MASK = (1 << 64) - 1
-
-
-def _rol(x, n):
-    return ((x << n) | (x >> (64 - n))) & _MASK if n else x
-
-
-def _keccak_f(A):
-    for rc in _RC:
-        C = [A[x] ^ A[x + 5] ^ A[x + 10] ^ A[x + 15] ^ A[x + 20] for x in range(5)]
-        D = [C[(x - 1) % 5] ^ _rol(C[(x + 1) % 5], 1) for x in range(5)]
-        for x in range(5):
-            for y in range(5):
-                A[x + 5 * y] ^= D[x]
-        B = [0] * 25
-        for x in range(5):
-            for y in range(5):
-                B[y + 5 * ((2 * x + 3 * y) % 5)] = _rol(A[x + 5 * y], _ROT[x + 5 * y])
-        for x in range(5):
-            for y in range(5):
-                A[x + 5 * y] = (B[x + 5 * y] ^ ((~B[(x + 1) % 5 + 5 * y]) & B[(x + 2) % 5 + 5 * y])) & _MASK
-        A[0] ^= rc
-
-
-def keccak256(data: bytes) -> bytes:
-    rate, p = 136, bytearray(data)
-    p.append(0x01)
-    while len(p) % rate != rate - 1:
-        p.append(0)
-    p.append(0x80)
-    A = [0] * 25
-    for off in range(0, len(p), rate):
-        blk = p[off:off + rate]
-        for i in range(17):
-            A[i] ^= int.from_bytes(blk[i * 8:i * 8 + 8], "little")
-        _keccak_f(A)
-    return b"".join(A[i].to_bytes(8, "little") for i in range(4))
-
-
-def uncompress(pub33: bytes) -> bytes:
-    x = int.from_bytes(pub33[1:], "big")
-    y = pow((x * x * x + 7) % P, (P + 1) // 4, P)
-    if (y & 1) != (pub33[0] & 1):
-        y = P - y
-    return x.to_bytes(32, "big") + y.to_bytes(32, "big")
-
-
-def eip55(addr20: bytes) -> str:
-    h = keccak256(addr20.hex().encode()).hex()
-    return "0x" + "".join(c.upper() if int(h[i], 16) >= 8 else c
-                          for i, c in enumerate(addr20.hex()))
-
-
-def recover_sig(digest: bytes, sig65: bytes):
-    """接受 v=27/28 或 0/1；钱包给出的是前者。"""
-    if len(sig65) != 65:
-        return None
-    v = sig65[64]
-    recid = v - 27 if v >= 27 else v
-    if recid not in (0, 1, 2, 3):
-        return None
-    return recover(digest, sig65[:64] + bytes([recid]))
-
-
-def addr_of(pub33: bytes) -> bytes:
-    """与 EVM 同一派生：keccak256(未压缩公钥)[-20:]，钱包地址即链上地址。"""
-    return keccak256(uncompress(pub33))[12:]
-
-
-def verify_wallet(digest32: bytes, sig65: bytes):
-    """钱包的 personal_sign：签的是 keccak('\x19Ethereum Signed Message:\n32' ‖ digest)。"""
-    wrapped = keccak256(b"\x19Ethereum Signed Message:\n32" + digest32)
-    return recover_sig(wrapped, sig65)
+# ---------------- secp256k1 与地址派生见 trc_sig.py，节点与脚本共用一份 ----------------
+from trc_sig import (P, N, GX, GY, pub_compressed, sign, recover, uncompress,
+                     eip55, recover_sig, addr_of, verify_wallet, personal_sign)  # noqa: E402
 
 
 EIP712_DOMAIN_TYPE = b"EIP712Domain(string name,string version,uint256 chainId)"
@@ -391,6 +248,10 @@ class Node:
         self.misses = 0
         self.pending_since = 0
         self.now = lambda: int(time.time() * 1000)
+        # 合约区块时间：开发节点用「墙钟 + 偏移」，偏移只由 advance_time 改，便于跑质押/投票。
+        # 上多节点前必须把 timestamp 写进区块头，否则各节点算出的 state_root 会不同。
+        self.clock_offset = 0
+        self.last_time = 0
         if not self._load():
             self._genesis()
 
@@ -406,6 +267,8 @@ class Node:
             self.storage = d.get("storage", {})
             self.exited = bool(d.get("exited", False))
             self.stake = int(d.get("stake", self.stake))
+            self.clock_offset = int(d.get("clock_offset", 0))
+            self.last_time = int(d.get("last_time", 0))
             return len(self.blocks) > 0
         except Exception:
             return False
@@ -414,7 +277,8 @@ class Node:
         d = {"blocks": self.blocks,
              "accounts": {k.hex(): [v[0], v[1]] for k, v in self.accounts.items()},
              "guardians": self.guardians, "exited": self.exited, "stake": self.stake,
-             "codes": self.codes, "storage": self.storage}
+             "codes": self.codes, "storage": self.storage,
+             "clock_offset": self.clock_offset, "last_time": self.last_time}
         tmp = CHAIN_FILE + ".tmp"
         json.dump(d, open(tmp, "w", encoding="utf-8"), ensure_ascii=False)
         os.replace(tmp, CHAIN_FILE)
@@ -475,6 +339,8 @@ class Node:
         if not self.mempool: return None
         pool = sorted(self.mempool, key=lambda t: (t["from"], t["nonce"]))
         gas, tids, included = 0, [], []
+        bt = self.block_time()
+        height = len(self.blocks)
         for t in pool:
             if gas + GAS_TRANSFER > GAS_BLOCK: break
             frm = bytes.fromhex(t["from"])
@@ -484,12 +350,11 @@ class Node:
             if t.get("data"):
                 if bal < int(t["gas_limit"]) * COEFFICIENT:
                     continue
-                res = self.exec_contract(t)
+                res = self.exec_contract(t, bt, height)
                 used = int(res["gas_used"])
                 fee2 = used * COEFFICIENT
-                if bal < fee2:
-                    continue
-                self.accounts[frm] = [bal - fee2, non + 1]
+                cur, _ = self.accounts.get(frm, [0, 0])
+                self.accounts[frm] = [cur - fee2, non + 1]
                 gas += used
                 tids.append(bytes.fromhex(t["txid"]))
                 t["status"] = "success" if res["ok"] else "failed"
@@ -532,6 +397,7 @@ class Node:
                "seen_at": self.now()}
         self.mempool = []
         self.blocks.append(blk)
+        self.last_time = max(int(self.last_time), int(bt))
         # 自暂停：声明之后还要出完这一块，才正式退出工作链路
         if self.pause_after and blk["header"]["height"] >= self.pause_after:
             self.paused = True
@@ -555,36 +421,83 @@ class Node:
         """§3.3：to = H(from ‖ nonce)；用 keccak，与 EVM 地址同源。"""
         return keccak256(frm_b + u64(int(nonce)))[12:]
 
-    def exec_contract(self, t):
-        """执行部署或调用；状态只在成功时落盘。返回 {ok, gas_used, logs, error}。"""
+    def block_time(self):
+        """区块时间（秒）：墙钟 + 开发偏移，只增不减。出块时固定，块内所有交易共用。"""
+        t = int(time.time()) + int(self.clock_offset)
+        if t < int(self.last_time):
+            t = int(self.last_time)
+        return t
+
+    def block_hash(self, n):
+        n = int(n)
+        if 0 <= n < len(self.blocks) and len(self.blocks) - n <= 256:
+            return bytes.fromhex(self.blocks[n]["hash"])
+        return b"\0" * 32
+
+    def _new_host(self, timestamp, number, origin=None):
+        return Host(self.codes, self.storage, self.accounts, keccak256,
+                    chain_id=CHAIN_ID, timestamp=timestamp, number=number,
+                    coinbase=self.addr, gas_limit=GAS_BLOCK,
+                    gas_price=COEFFICIENT, origin=origin, blockhash=self.block_hash)
+
+    def commit_host(self, host):
+        self.codes = {a.hex(): c.hex() for a, c in host.codes.items() if c}
+        storage = {}
+        for a, slots in host.storage.items():
+            keep = {str(k): v.to_bytes(32, "big").hex() for k, v in slots.items() if v}
+            if keep:
+                storage[a.hex()] = keep
+        self.storage = storage
+        self.accounts = {a: [int(b), int(n)] for a, (b, n) in host.accounts.items()}
+
+    def exec_contract(self, t, timestamp=None, number=None):
+        """执行部署或调用；状态只在成功且未超出 gas_limit 时落盘。"""
         frm = bytes.fromhex(t["from"]); nonce = int(t["nonce"])
         to = bytes.fromhex(t["to"]); data = bytes.fromhex(t.get("data") or "")
         amount = int(t["amount"])
+        limit = int(t.get("gas_limit") or CONTRACT_GAS)
+        timestamp = self.block_time() if timestamp is None else timestamp
+        number = len(self.blocks) if number is None else number
+        host = self._new_host(timestamp, number, origin=frm)
+        snap = host.snapshot()
+
+        def fail(gas_used, error, output=b""):
+            host.revert(snap)
+            return {"ok": False, "gas_used": min(int(gas_used), limit), "logs": [],
+                    "output": output, "error": error}
+
         if to == self.contract_address(frm, nonce) and to.hex() not in self.codes:
-            ev = EVM(data, b"", address=to, caller=frm, value=amount,
-                     storage={}, chain_id=CHAIN_ID, keccak=keccak256)
-            r = ev.run()
+            if amount and not host.transfer(frm, to, amount):
+                return fail(DEPLOY_BASE, "value")
+            r = EVM(data, b"", address=to, caller=frm, value=amount, host=host).run()
+            gas_used = DEPLOY_BASE + r["gas_used"]
             if not r["ok"]:
-                return {"ok": False, "gas_used": DEPLOY_BASE + r["gas_used"],
-                        "logs": [], "error": r["error"]}
+                return fail(gas_used, r["error"], r["output"])
             if len(r["output"]) > 24_576:
-                return {"ok": False, "gas_used": DEPLOY_BASE + r["gas_used"],
-                        "logs": [], "error": "code too large"}
-            self.codes[to.hex()] = r["output"].hex()
-            self.storage.setdefault(to.hex(), {})
-            self.accounts.setdefault(to, [0, 1])
-            return {"ok": True, "gas_used": DEPLOY_BASE + r["gas_used"],
-                    "logs": r["logs"], "error": ""}
+                return fail(DEPLOY_BASE + r["gas_used"], "code too large")
+            if gas_used > limit:
+                return fail(limit, "out of gas")
+            host.set_code(to, r["output"])
+            host.set_nonce(to, 1)
+            self.commit_host(host)
+            return {"ok": True, "gas_used": gas_used, "logs": r["logs"],
+                    "output": r["output"], "error": ""}
+
         if to.hex() in self.codes:
-            st = {int(k): bytes.fromhex(v) for k, v in self.storage.get(to.hex(), {}).items()}
-            ev = EVM(bytes.fromhex(self.codes[to.hex()]), data, address=to, caller=frm,
-                     value=amount, storage=st, chain_id=CHAIN_ID, keccak=keccak256)
-            r = ev.run()
-            if r["ok"]:
-                self.storage[to.hex()] = {str(k): v.hex() for k, v in st.items()}
-            return {"ok": r["ok"], "gas_used": CALL_BASE + r["gas_used"],
-                    "logs": r["logs"], "error": r["error"]}
-        return {"ok": False, "gas_used": CALL_BASE, "logs": [], "error": "no code at address"}
+            if amount and not host.transfer(frm, to, amount):
+                return fail(CALL_BASE, "value")
+            r = EVM(None, data, address=to, caller=frm, value=amount, host=host).run()
+            gas_used = CALL_BASE + r["gas_used"]
+            if not r["ok"]:
+                return fail(gas_used, r["error"], r["output"])
+            if gas_used > limit:
+                return fail(limit, "out of gas")
+            self.commit_host(host)
+            return {"ok": True, "gas_used": gas_used, "logs": r["logs"],
+                    "output": r["output"], "error": ""}
+
+        return {"ok": False, "gas_used": CALL_BASE, "logs": [], "output": b"",
+                "error": "no code at address"}
 
     def endorse_digest(self, txid_b: bytes, amount, slot):
         """§3.9：sig_payload = SHA256("TRC:ENDR:" ‖ txid ‖ amount ‖ guardian_slot)"""
@@ -745,7 +658,15 @@ class Node:
                 "gasUsed": hex(t.get("gas_limit", GAS_TRANSFER)),
                 "cumulativeGasUsed": hex(t.get("gas_limit", GAS_TRANSFER)),
                 "effectiveGasPrice": hex(t.get("gas_price", COEFFICIENT)),
-                "status": "0x1" if ok else "0x0", "logs": [], "logsBloom": "0x" + "0" * 512,
+                "status": "0x1" if ok else "0x0",
+                "logs": [{"address": "0x" + t["to"], "data": l.get("data", ""),
+                          "topics": l.get("topics", []),
+                          "logIndex": hex(i2), "transactionIndex": hex(i),
+                          "transactionHash": "0x" + t.get("evm_hash", t["txid"]),
+                          "blockNumber": hex(b["header"]["height"]),
+                          "blockHash": "0x" + b["hash"]}
+                         for i2, l in enumerate(t.get("logs", []) or [])],
+                "logsBloom": "0x" + "0" * 512,
                 "contractAddress": None, "transactionIndex": hex(i), "type": "0x0"}
 
     def evm_tx_by_hash(self, h):
@@ -767,9 +688,10 @@ class Node:
             gl, gp = int(t["gas_limit"]), int(t["gas_price"])
             sig = unhex(t["sig"])
             frm_b, to_b = bytes.fromhex(frm), bytes.fromhex(to)
+            data_b = unhex(t.get("data") or "")
         except Exception:
             return {"ok": False, "reason": "bad tx"}
-        raw = enc_tx(1, CHAIN_ID, nonce, frm_b, to_b, amount, gl, gp)
+        raw = enc_tx(1, CHAIN_ID, nonce, frm_b, to_b, amount, gl, gp, data_b)
         digest = H(b"TRC:TX:", raw)
         cands = [
             ("eip712", eip712_transfer_hash(frm_b, to_b, amount, nonce, gl, gp, digest, fmt_trc(amount))),
@@ -952,16 +874,21 @@ def eth_rpc(req):
                 calldata = unhex(str(txo.get("data") or txo.get("input") or ""))
                 caller_hex = strip_addr(str(txo.get("from", "")))
                 caller = bytes.fromhex(caller_hex) if len(caller_hex) == 40 else b"\0" * 20
-                st = {int(k): bytes.fromhex(v) for k, v in n.storage.get(to, {}).items()}
-                ev = EVM(bytes.fromhex(code_hex), calldata, address=bytes.fromhex(to),
-                         caller=caller, value=int(txo.get("value", 0) or 0), storage=st,
-                         chain_id=CHAIN_ID, keccak=keccak256)
+                host = n._new_host(n.block_time(), len(n.blocks), origin=caller)
+                ev = EVM(None, calldata, address=bytes.fromhex(to), caller=caller,
+                         value=int(txo.get("value", 0) or 0), host=host)
                 r = ev.run()
-                res = "0x" + (r["output"].hex() if r["ok"] else "")
+                res = "0x" + (r["output"].hex() if r["ok"] else ev.return_data.hex())
+        elif method == "eth_getStorageAt":
+            a = strip_addr(str(params[0] if params else ""))
+            slot = int(str(params[1] if len(params) > 1 else "0x0"), 16)
+            val = int(n.storage.get(a, {}).get(str(slot), "0" * 64), 16)
+            res = "0x" + val.to_bytes(32, "big").hex()
         elif method == "eth_getBlockByNumber":
             res = {"number": hex(head["height"]), "hash": n.blocks[-1]["hash"],
                    "parentHash": head["parent_hash"], "gasUsed": hex(head["gas_used"]),
-                   "gasLimit": hex(GAS_BLOCK), "transactions": []}
+                   "gasLimit": hex(GAS_BLOCK), "timestamp": hex(n.block_time()),
+                   "transactions": []}
         elif method == "eth_sendRawTransaction":
             raw_hex = str(params[0] if params else "").replace("0x", "")
             out = n.apply_evm_tx(bytes.fromhex(raw_hex))
@@ -1247,6 +1174,17 @@ class Handler(BaseHTTPRequestHandler):
             return {"height": head["header"]["height"], "mempool": len(n.mempool),
                     "tolerance_ms": TOLERANCE_MS, "pending_since": n.pending_since,
                     "misses": n.misses, "paused": n.paused}
+        if m == "time":
+            return {"block_time": n.block_time(), "offset": n.clock_offset,
+                    "height": head["header"]["height"], "last_time": n.last_time}
+        if m == "advance_time":
+            secs = int(p.get("seconds", 0) or 0)
+            if secs <= 0:
+                return {"error": "seconds must be > 0"}
+            n.clock_offset = int(n.clock_offset) + secs
+            n.last_time = max(int(n.last_time), n.block_time())
+            n.save()
+            return {"block_time": n.block_time(), "offset": n.clock_offset}
         if m == "mine":
             b = n.mine()
             return {"error": "mempool empty"} if not b else {

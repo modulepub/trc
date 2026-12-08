@@ -2,7 +2,7 @@
   "name": "trc-contracts",
   "private": true,
   "version": "0.1.0",
-  "description": "TRC 合约层示例合约与编译脚本",
+  "description": "TRC 合约层：GC份额 / GC股本 / GC分润（GCC 模式移植），编译脚本",
   "scripts": {
     "build": "node compile.mjs"
   },
