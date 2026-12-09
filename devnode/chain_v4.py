@@ -6,6 +6,7 @@ v4.4 是硬分叉，和 v1 的 devnode/server.py 不共用状态：
 开发节点按需自动出块：mempool 非空即出块，空块不出（§3.2）。
 """
 
+import hashlib
 import json
 import os
 import sys
@@ -14,10 +15,13 @@ import time
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 sys.path.insert(0, os.path.join(ROOT, "refimpl"))
+sys.path.insert(0, HERE)
 
 import did_trc
 import ml_dsa
+import trc_keccak
 import trc_v4 as v4
+from evm import EVM, Host
 from trc_v4_state import V4State
 from trc_m0 import smt_root
 
@@ -27,7 +31,12 @@ CTX = b"TRC-v1"
 TOTAL_SUPPLY = 1000_000_000 * S          # 1 × 10^9 TRC
 GENESIS_BALANCE = 500_000_000 * S        # 创世半量
 GENESIS_STAKE = 10_000 * S
-FEE = v4.GAS_TRANSFER * v4.COEFFICIENT   # 1.0005 TRC
+FEE = v4.GAS_TRANSFER * v4.COEFFICIENT   # 一次转账的手续费
+
+# 合约层（§4.11 / §7.9.3）
+DEPLOY_BASE = 64_000                     # 部署基础 gas（1 KB 代码约 64,000）
+CALL_BASE = 21_000                       # 调用基础 gas
+MAX_CODE = 24_576                        # 合约代码上限
 
 # 创世参数（§3.10 的 params；本链是新链，不迁移任何旧状态）
 PARAMS = {
@@ -56,6 +65,7 @@ class ChainV4:
         self.mempool = []
         self.blocks = []
         self.validators = []
+        self.contracts = {}
         self.params = dict(PARAMS)
         self.genesis_alloc = {}
 
@@ -94,6 +104,9 @@ class ChainV4:
             "chain_id": CHAIN_ID,
             "blocks": self.blocks,
             "validators": self.validators,
+            "contracts": self.contracts,
+            "storage": {k.hex(): {str(s): int(val) for s, val in slots.items()}
+                        for k, slots in self.state.storage.items()},
             "accounts": {k.hex(): [b, n, c.hex()] for k, (b, n, c) in self.state.accounts.items()},
             "keys": {k.hex(): [pk.hex(), algo, created]
                      for k, (pk, algo, created) in self.state.keys.items()},
@@ -110,9 +123,13 @@ class ChainV4:
             d = json.load(open(self.chain_file, encoding="utf-8"))
             self.blocks = d["blocks"]
             self.validators = d.get("validators", [])
+            self.contracts = d.get("contracts", {})
             self.state = V4State()
             for k, (b, n, c) in d["accounts"].items():
                 self.state.accounts[bytes.fromhex(k)] = (b, n, bytes.fromhex(c))
+            for k, slots in d.get("storage", {}).items():
+                id32 = bytes.fromhex(k)
+                self.state.storage[id32] = {int(s): int(val) for s, val in slots.items()}
             for k, (pk, algo, created) in d["keys"].items():
                 self.state.keys[bytes.fromhex(k)] = (bytes.fromhex(pk), algo, created)
             return len(self.blocks) > 0
@@ -259,7 +276,8 @@ class ChainV4:
             "coefficient": v4.COEFFICIENT, "gas_transfer": v4.GAS_TRANSFER,
             "fee_transfer": str(FEE), "mempool": len(self.mempool),
             "blocks": len(self.blocks), "accounts": len(self.state.accounts),
-            "dids": len(self.state.keys), "now": self._now(),
+            "dids": len(self.state.keys), "contracts": len(self.contracts),
+            "now": self._now(),
         }
 
     def account(self, q: str) -> dict:
@@ -347,6 +365,10 @@ class ChainV4:
                             "guardian_sig": env["guardian_sig"],
                             "from_pubkey": env.get("from_pubkey", ""),
                             "status": env.get("status", "success"),
+                            "gas_used": env.get("gas_used", 0),
+                            "fee": str(env.get("fee", 0)),
+                            "output": env.get("output", ""),
+                            "error": env.get("error", ""),
                             "height": b["header"]["height"], "block_hash": b["hash"]}
         return None
 
@@ -389,6 +411,136 @@ class ChainV4:
         return {"tx": tx, "digest": v4.tx_sig_payload(self._normalize_tx(tx)).hex(),
                 "fee": str(FEE)}
 
+    # ------------------------------------------------------------ 合约
+
+    @staticmethod
+    def evm_alias(did: str) -> bytes:
+        """EVM 侧 20 字节别名（§4.11）：SHA-256("TRC:EVM:" ‖ did) 的后 20 字节。"""
+        return hashlib.sha256(b"TRC:EVM:" + did.encode("utf-8")).digest()[-20:]
+
+    @staticmethod
+    def contract_id32(deployer_id32: bytes, nonce: int) -> bytes:
+        return hashlib.sha256(b"TRC:CONTRACT:" + deployer_id32
+                              + int(nonce).to_bytes(8, "big")).digest()
+
+    def contract_did_of(self, deployer_did: str, nonce: int) -> str:
+        return did_trc.did_from_id32(
+            self.contract_id32(did_trc.parse_did(deployer_did), nonce))
+
+    def contract_info(self, q: str) -> dict:
+        try:
+            id32 = did_trc.parse_did(q) if q.startswith("did:trc:") else bytes.fromhex(q)
+        except ValueError:
+            return {"error": "invalidDid"}
+        rec = self.contracts.get(id32.hex())
+        if rec is None:
+            return {"error": "contract not found"}
+        code = bytes.fromhex(rec["code"])
+        bal, nonce, code_hash = self.state.accounts.get(id32, (0, 0, v4.ZERO32))
+        slots = {f"0x{s:064x}": f"0x{v:064x}"
+                 for s, v in sorted(self.state.storage.get(id32, {}).items()) if v}
+        return {"did": did_trc.did_from_id32(id32), "id32": id32.hex(),
+                "deployer": rec.get("deployer", ""), "created": rec.get("created", 0),
+                "code_size": len(code), "code": rec["code"],
+                "code_hash": code_hash.hex(), "balance": str(bal),
+                "nonce": nonce, "storage": slots}
+
+    def contracts_list(self) -> list:
+        out = []
+        for id32hex, rec in sorted(self.contracts.items()):
+            id32 = bytes.fromhex(id32hex)
+            bal, _n, code_hash = self.state.accounts.get(id32, (0, 0, v4.ZERO32))
+            out.append({"did": did_trc.did_from_id32(id32),
+                        "deployer": rec.get("deployer", ""),
+                        "created": rec.get("created", 0),
+                        "code_size": len(rec["code"]) // 2,
+                        "code_hash": code_hash.hex(),
+                        "balance": str(bal)})
+        return out
+
+    def _tx_kind(self, tx: dict, from_id: bytes, to_id: bytes) -> str:
+        deploy_did = did_trc.did_from_id32(self.contract_id32(from_id, tx["nonce"]))
+        if tx["to_did"] == deploy_did and to_id.hex() not in self.contracts:
+            return "deploy"
+        if to_id.hex() in self.contracts:
+            return "call"
+        return "transfer"
+
+    def _alias_map(self) -> dict:
+        m = {}
+        for id32 in self.state.accounts:
+            m[self.evm_alias(did_trc.did_from_id32(id32))] = id32
+        for id32hex in self.contracts:
+            id32 = bytes.fromhex(id32hex)
+            m[self.evm_alias(did_trc.did_from_id32(id32))] = id32
+        return m
+
+    def _commit_host(self, host, amap):
+        for alias, (bal, nonce) in host.accounts.items():
+            id32 = amap.get(alias)
+            if id32 is None:
+                continue
+            _b, _n, code_hash = self.state.accounts.get(id32, (0, 0, v4.ZERO32))
+            self.state.accounts[id32] = (bal, nonce, code_hash)
+        touched = set(self.state.storage)
+        touched.update(bytes.fromhex(h) for h in self.contracts)
+        for id32 in touched:
+            alias = self.evm_alias(did_trc.did_from_id32(id32))
+            self.state.storage[id32] = dict(host.storage.get(alias, {}))
+
+    def _run_contract(self, tx, from_id, to_id, data, kind, height):
+        amap = self._alias_map()
+        from_alias = self.evm_alias(tx["from_did"])
+        to_alias = self.evm_alias(tx["to_did"])
+        amap[from_alias] = from_id
+        amap[to_alias] = to_id
+        accounts = {}
+        for alias, id32 in amap.items():
+            bal, nonce, _c = self.state.accounts.get(id32, (0, 0, v4.ZERO32))
+            accounts[alias] = [bal, nonce]
+        codes = {}
+        for id32hex, rec in self.contracts.items():
+            id32 = bytes.fromhex(id32hex)
+            codes[self.evm_alias(did_trc.did_from_id32(id32))] = bytes.fromhex(rec["code"])
+        storage = {}
+        for id32, slots in self.state.storage.items():
+            storage[self.evm_alias(did_trc.did_from_id32(id32))] = dict(slots)
+        host = Host(codes, storage, accounts, trc_keccak.keccak256,
+                    chain_id=CHAIN_ID, timestamp=height, number=height,
+                    coinbase=self.evm_alias(self.did), gas_limit=tx["gas_limit"],
+                    gas_price=v4.COEFFICIENT, origin=from_alias,
+                    blockhash=self._evm_blockhash)
+        snap = host.snapshot()
+        if kind == "deploy":
+            r = EVM(data, b"", address=to_alias, caller=from_alias,
+                    value=tx["amount"], host=host).run()
+            gas = DEPLOY_BASE + r["gas_used"]
+            if not r["ok"] or len(r["output"]) > MAX_CODE:
+                host.revert(snap)
+                return False, gas, r.get("output", b""), r.get("error") or "code too large"
+            code = r["output"]
+            self._commit_host(host, amap)
+            self.contracts[to_id.hex()] = {"code": code.hex(), "created": height,
+                                           "deployer": tx["from_did"]}
+            bal, _n, _c = self.state.accounts.get(to_id, (0, 0, v4.ZERO32))
+            self.state.accounts[to_id] = (bal, 1, hashlib.sha256(code).digest())
+            return True, gas, b"", ""
+
+        r = EVM(None, data, address=to_alias, caller=from_alias,
+                value=tx["amount"], host=host).run()
+        gas = CALL_BASE + r["gas_used"]
+        if not r["ok"]:
+            host.revert(snap)
+            return False, gas, r.get("output", b""), r.get("error") or "revert"
+        self._commit_host(host, amap)
+        return True, gas, r.get("output", b""), ""
+
+    def _evm_blockhash(self, n):
+        n = int(n)
+        if 0 <= n < len(self.blocks):
+            return bytes.fromhex(self.blocks[n]["hash"])
+        return b"\0" * 32
+
     def submit(self, tx: dict, sig_hex: str, from_pubkey_hex: str = "") -> dict:
         tx = self._normalize_tx(tx)
         try:
@@ -397,7 +549,7 @@ class ChainV4:
         except ValueError:
             return {"error": "bad_hex"}
 
-        ok, why = self.state.check(tx, sig, pub)
+        ok, why = self._check_tx(tx, sig, pub)
         if not ok:
             return {"ok": False, "error": why}
 
@@ -420,15 +572,100 @@ class ChainV4:
             out["pending"] = False
         return out
 
+    def _check_tx(self, tx: dict, sig: bytes, pub: bytes):
+        if tx.get("version", v4.VERSION) != v4.VERSION:
+            return False, "bad_version"
+        if tx.get("chain_id", CHAIN_ID) != CHAIN_ID:
+            return False, "bad_chain_id"
+        try:
+            from_id = did_trc.parse_did(tx["from_did"])
+        except (ValueError, KeyError):
+            return False, "bad_from_did"
+        to_did = tx.get("to_did", "")
+        if to_did == v4.SYSTEM_DID:
+            return False, "system_not_supported"
+        try:
+            to_id = did_trc.parse_did(to_did)
+        except ValueError:
+            return False, "bad_to_did"
+
+        known = self.state.pubkey_of(from_id)
+        if known is None:
+            if len(pub) != v4.MAX_PUBKEY_LEN:
+                return False, "missing_pubkey"
+            if did_trc.id32_of(pub) != from_id:
+                return False, "pubkey_mismatch"
+            sender_pub = pub
+        else:
+            if pub and pub != known:
+                return False, "pubkey_conflict"
+            sender_pub = known
+
+        if not ml_dsa.verify(sender_pub, v4.tx_sig_payload(tx), sig, CTX):
+            return False, "bad_signature"
+        if tx["nonce"] != self.state.nonce_of(from_id):
+            return False, "bad_nonce"
+        if tx["gas_price"] < v4.COEFFICIENT:
+            return False, "gas_price_too_low"
+        try:
+            data = bytes.fromhex(tx["data"]) if tx.get("data") else b""
+        except ValueError:
+            return False, "bad_data"
+
+        kind = self._tx_kind(tx, from_id, to_id)
+        if kind == "transfer" and data:
+            return False, "data_not_supported"
+        min_gas = {"transfer": v4.GAS_TRANSFER,
+                   "deploy": DEPLOY_BASE, "call": CALL_BASE}[kind]
+        if tx["gas_limit"] < min_gas:
+            return False, "gas_limit_too_low"
+        if self.state.balance_of(from_id) < tx["amount"] + tx["gas_limit"] * v4.COEFFICIENT:
+            return False, "insufficient_balance"
+        return True, ""
+
+    def _apply_tx(self, tx: dict, sig: bytes, pub: bytes, height: int):
+        ok, why = self._check_tx(tx, sig, pub)
+        if not ok:
+            return False, why, 0, 0, b""
+        from_id = did_trc.parse_did(tx["from_did"])
+        to_id = did_trc.parse_did(tx["to_did"])
+        if from_id not in self.state.keys:
+            self.state.keys[from_id] = (pub, v4.ALGO_ML_DSA_65, height)
+
+        kind = self._tx_kind(tx, from_id, to_id)
+        if kind == "transfer":
+            fee = v4.GAS_TRANSFER * v4.COEFFICIENT
+            bal, nonce, code = self.state.accounts[from_id]
+            self.state.accounts[from_id] = (bal - tx["amount"] - fee, nonce + 1, code)
+            tbal, tnonce, tcode = self.state.accounts.get(to_id, (0, 0, v4.ZERO32))
+            self.state.accounts[to_id] = (tbal + tx["amount"], tnonce, tcode)
+            return True, "", v4.GAS_TRANSFER, fee, b""
+
+        data = bytes.fromhex(tx["data"]) if tx.get("data") else b""
+        okc, gas, output, err = self._run_contract(tx, from_id, to_id, data, kind, height)
+        gas = min(int(gas), int(tx["gas_limit"]))
+        fee = gas * v4.COEFFICIENT
+        bal, nonce, code = self.state.accounts[from_id]
+        self.state.accounts[from_id] = (bal - fee, nonce + 1, code)
+        return okc, ("" if okc else err), gas, fee, output
+
     def mine(self):
         if not self.mempool:
             return {"error": "mempool empty"}
         height = self.height + 1
         accepted, rejected = [], []
+        total_gas = 0
+        total_fee = 0
         for env in sorted(self.mempool, key=lambda e: (e["tx"]["from_did"], e["tx"]["nonce"])):
             tx = env["tx"]
             pub = bytes.fromhex(env["from_pubkey"]) if env["from_pubkey"] else b""
-            ok, why = self.state.apply(tx, bytes.fromhex(env["sig"]), pub, height)
+            ok, why, gas, fee, output = self._apply_tx(tx, bytes.fromhex(env["sig"]), pub, height)
+            env["gas_used"] = gas
+            env["fee"] = fee
+            total_gas += gas
+            total_fee += fee
+            if output:
+                env["output"] = output.hex()
             if ok:
                 env["status"] = "success"
                 accepted.append(env)
@@ -437,24 +674,25 @@ class ChainV4:
                 env["error"] = why
                 rejected.append(env)
 
-        fee = FEE * len(accepted)
         bal, nonce, code = self.state.accounts.get(self.id32, (0, 0, v4.ZERO32))
-        self.state.accounts[self.id32] = (bal + fee, nonce, code)
+        self.state.accounts[self.id32] = (bal + total_fee, nonce, code)
 
+        included = accepted + rejected
         header = {"version": v4.VERSION, "chain_id": CHAIN_ID, "height": height,
                   "parent_hash": self.head["hash"], "tick": height,
-                  "tx_root": v4.tx_root([bytes.fromhex(e["txid"]) for e in accepted]).hex(),
+                  "tx_root": v4.tx_root([bytes.fromhex(e["txid"]) for e in
+                                         sorted(included, key=lambda e: e["txid"])]).hex(),
                   "state_root": self.state.state_root().hex(),
                   "registry_root": self.registry_root().hex(),
                   "checkin_root": v4.EMPTY_ROOT.hex(),
-                  "gas_used": v4.GAS_TRANSFER * len(accepted),
+                  "gas_used": total_gas,
                   "proposer_slot": 0, "round": 0}
         bh = self._block_hash(header)
         block = {"header": header, "hash": bh.hex(),
                  "sig": self._sign(v4.block_sig_payload(bh)).hex(),
-                 "txs": accepted + rejected, "seen_at": self._now()}
+                 "txs": included, "seen_at": self._now()}
         self.blocks.append(block)
         self.mempool = []
         self.save()
         return {"height": height, "hash": bh.hex(), "txs": len(accepted),
-                "failed": len(rejected), "gas_used": header["gas_used"]}
+                "failed": len(rejected), "gas_used": total_gas}

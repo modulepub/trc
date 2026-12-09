@@ -210,6 +210,68 @@ tpage = rpc(port, "txs", {"limit": 1, "offset": 1})
 check("V17 交易分页", len(tpage["txs"]), 1)
 check("V17 交易总数", tpage["total"], 4)
 
+print("== V18 合约：部署、调用、存储、revert ==")
+STORE_INIT = "6007600c60003960076000f3" + "60003560005500"   # runtime: SSTORE(0, calldata[0])
+REVERT_INIT = "6001600c60003960016000f3" + "fe"              # runtime: INVALID
+
+fund = chain2.prepare(chain2.did, did_a, 300 * S)
+fund_sig = ml_dsa.sign(chain2.sk, bytes.fromhex(fund["digest"]), CTX)
+check("V18 补钱", chain2.submit(fund["tx"], fund_sig.hex(), "")["ok"], True)
+
+
+def send_chain(tx):
+    digest = v4.tx_sig_payload(chain2._normalize_tx(tx))
+    sig = ml_dsa.sign(sk_a, digest, CTX)
+    return chain2.submit(tx, sig.hex(), pk_a.hex())
+
+
+def tx_to(nonce, to_did, data_hex, gas=30000):
+    return {"version": 2, "chain_id": 7001, "nonce": nonce,
+            "from_did": did_a, "to_did": to_did, "amount": 0,
+            "gas_limit": gas, "gas_price": v4.COEFFICIENT, "data": data_hex}
+
+
+nonce = chain2.state.nonce_of(did_trc.parse_did(did_a))
+store_did = chain2.contract_did_of(did_a, nonce)
+r = send_chain(tx_to(nonce, store_did, STORE_INIT, 120000))
+check("V18 部署", (r["ok"], r["block"]["failed"]), (True, 0))
+info = chain2.contract_info(store_did)
+check("V18 代码大小", info["code_size"], 7)
+check("V18 合约进列表", len(chain2.contracts_list()), 1)
+check("V18 code_hash 进账户叶",
+      info["code_hash"], chain2.account(store_did)["code_hash"])
+
+root_before = chain2.head["header"]["state_root"]
+nonce = chain2.state.nonce_of(did_trc.parse_did(did_a))
+r = send_chain(tx_to(nonce, store_did, (42).to_bytes(32, "big").hex()))
+check("V18 调用写存储", r["ok"], True)
+storage = chain2.contract_info(store_did)["storage"]
+check("V18 存储槽 0", list(storage.values()), ["0x" + (42).to_bytes(32, "big").hex()])
+check("V18 状态根变化", chain2.head["header"]["state_root"] == root_before, False)
+
+nonce = chain2.state.nonce_of(did_trc.parse_did(did_a))
+r = send_chain(tx_to(nonce, store_did, (43).to_bytes(32, "big").hex()))
+check("V18 覆盖存储", list(chain2.contract_info(store_did)["storage"].values()),
+      ["0x" + (43).to_bytes(32, "big").hex()])
+
+nonce = chain2.state.nonce_of(did_trc.parse_did(did_a))
+revert_did = chain2.contract_did_of(did_a, nonce)
+r = send_chain(tx_to(nonce, revert_did, REVERT_INIT, 120000))
+check("V18 部署 revert 合约", r["ok"], True)
+
+nonce = chain2.state.nonce_of(did_trc.parse_did(did_a))
+bal_before = chain2.account(did_a)["balance"]
+r = send_chain(tx_to(nonce, revert_did, "00", 30000))
+check("V18 revert 交易可提交入块", r["ok"], True)
+check("V18 失败交易入块且标 failed",
+      r["block"]["failed"], 1)
+txs = chain2.txs_list(5)
+check("V18 失败状态", txs[0]["status"], "failed")
+check("V18 失败也扣 gas", int(chain2.account(did_a)["balance"]) < int(bal_before), True)
+check("V18 revert 不写存储", chain2.contract_info(revert_did)["storage"], {})
+check("V18 RPC 合约列表", len(rpc(port, "contracts")["contracts"]), 2)
+check("V18 RPC 合约详情", rpc(port, "contract", {"q": store_did})["code_size"], 7)
+
 srv.shutdown()
 srv.server_close()
 

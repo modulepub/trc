@@ -122,6 +122,10 @@ class Handler(BaseHTTPRequestHandler):
         if m == "check_sig":
             return c.check_sig(str(p.get("pubkey", "")), str(p.get("digest", "")),
                                str(p.get("sig", "")), p.get("ctx", "TRC-v1"))
+        if m == "contracts":
+            return {"contracts": c.contracts_list()}
+        if m == "contract":
+            return c.contract_info(str(p.get("q", "")))
         return {"error": f"unknown method: {m}"}
 
 

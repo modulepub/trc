@@ -24,6 +24,7 @@ class V4State:
     def __init__(self, alloc=None):
         self.accounts = {}
         self.keys = {}
+        self.storage = {}                # id32 -> {slot(int): value(int)}
         for id32, balance in (alloc or {}).items():
             self.accounts[id32] = (balance, 0, v4.ZERO32)
 
@@ -37,6 +38,11 @@ class V4State:
         for id32, (pubkey, algo, created) in self.keys.items():
             key = v4.leaf_key(v4.TAG_DID_KEY, id32)
             out[key] = v4.leaf_hash(key, v4.did_value(pubkey, created, algo))
+        for id32, slots in self.storage.items():
+            for slot, val in slots.items():
+                slot_bytes = int(slot).to_bytes(32, "big")
+                key = v4.leaf_key(v4.TAG_STORAGE, id32 + slot_bytes)
+                out[key] = v4.leaf_hash(key, int(val).to_bytes(32, "big"))
         return out
 
     def state_root(self) -> bytes:
@@ -51,6 +57,18 @@ class V4State:
     def pubkey_of(self, id32: bytes):
         item = self.keys.get(id32)
         return item[0] if item else None
+
+    # ------------------------------------------------------------ 合约存储
+
+    def get_storage(self, id32: bytes, slot: int) -> int:
+        return self.storage.get(id32, {}).get(int(slot), 0)
+
+    def set_storage(self, id32: bytes, slot: int, value: int):
+        slot, value = int(slot), int(value)
+        if value:
+            self.storage.setdefault(id32, {})[slot] = value
+        elif id32 in self.storage:
+            self.storage[id32].pop(slot, None)
 
     # ------------------------------------------------------------ 交易
 

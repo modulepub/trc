@@ -136,7 +136,7 @@
   </div>
   <div class="meta muted">
     只读浏览页：数据来自本节点 <span class="mono">/rpc</span> 与 <span class="mono">/did/{did}</span>。
-    开发节点单验证者出块，未实现多节点抽签、P2P 与合约 EVM。
+    开发节点单验证者出块，未实现多节点抽签与 P2P；合约走受限 EVM（§4.11）。
   </div>
 </footer>
 
@@ -220,6 +220,7 @@ async function renderOverview() {
     ['当前高度', s.height, `区块 ${s.blocks} 个`],
     ['账户数', s.accounts, '状态叶'],
     ['DID 数', s.dids, '已上链公钥'],
+    ['合约数', s.contracts || 0, '已部署代码'],
     ['内存池', s.mempool, '待打包交易'],
     ['一笔转账', '1.0005', 'TRC（1,450 gas）'],
     ['链号', s.chain_id, `version ${s.version}`],
@@ -338,6 +339,8 @@ async function renderAccount(q) {
       '公钥': a.pubkey ? `<span class="mono">${esc(short(a.pubkey, 28))}</span>` : '（首笔交易后上链）',
       '公钥高度': a.created_at ?? '—',
       'DID 文档': doc.didDocument ? '有' : 'notFound',
+      '合约': (a.code_hash && !/^0+$/.test(a.code_hash))
+        ? `<a href="#/contract?q=${esc(a.did)}">查看合约</a>` : '—',
     })}</div>
     <h2>交易历史</h2>
     <div class="panel"><table><thead><tr><th>交易哈希</th><th>方向</th><th>从 → 到</th>
@@ -370,12 +373,49 @@ async function renderValidators() {
     <div class="kv">${params}</div></div>`);
 }
 
-function renderContracts() {
-  view(`<h2>合约</h2><div class="note">
-    v4.4 节点还没有 EVM，合约层暂时跑在 v1 开发节点上（<code>devnode/server.py</code>，8787，20 字节地址 + secp256k1）。<br /><br />
-    GC 合约（GC份额 / GC股本 / GC分润）的编译、部署与四期自检仍走 v1：<br />
-    <code>pnpm build</code> → <code>python contracts/deploy.py</code> → <code>python contracts/test_gc.py</code>。<br /><br />
-    把 EVM 接到 DID 账户（<code>PQVERIFY</code> 预编译、20 字节地址降为别名）是独立的一期工作，尚未实现。</div>`);
+async function renderContracts() {
+  const r = await rpc('contracts');
+  const list = r.contracts || [];
+  const rows = list.length ? list.map(c => `<tr data-href="#/contract?q=${esc(c.did)}">
+      <td class="mono">${esc(short(c.did, 22))}</td>
+      <td>${c.code_size} B</td>
+      <td class="mono">${esc(short(c.code_hash))}</td>
+      <td>${esc(trc(c.balance))} TRC</td>
+      <td class="mono">${c.created}</td>
+      <td class="mono">${esc(short(c.deployer, 10))}</td></tr>`).join('')
+    : '<tr><td colspan="6" class="empty">还没有合约</td></tr>';
+  view(`<h2>合约</h2>
+    <div class="panel"><table><thead><tr><th>合约 DID</th><th>代码</th><th>代码哈希</th>
+      <th>余额</th><th>部署高度</th><th>部署者</th></tr></thead>
+      <tbody>${rows}</tbody></table></div>
+    <div class="note" style="margin-top:12px">
+      受限 EVM（§4.11）：合约 DID = <span class="mono">SHA-256("TRC:CONTRACT:" ‖ 部署者 id32 ‖ nonce)</span>；
+      20 字节地址只作 EVM 别名；ecrecover 禁用、CREATE 暂不支持、部署即定稿。
+      调用同样走 DID 交易与背书，手续费 = gas_used × 系数。</div>`);
+}
+
+async function renderContract(q) {
+  const c = await rpc('contract', { q });
+  if (c.error) return view(`<h2>合约</h2><div class="note">${esc(c.error)}：${esc(q)}</div>`);
+  const storage = Object.entries(c.storage || {});
+  const rows = storage.length ? storage.map(([k, v]) => `<tr>
+      <td class="mono">${esc(k)}</td><td class="mono">${esc(v)}</td></tr>`).join('')
+    : '<tr><td colspan="2" class="empty">没有存储</td></tr>';
+  view(`<h2>合约 ${esc(short(c.did, 22))}</h2>
+    <div class="panel">${kv({
+      'DID': `<span class="mono">${esc(c.did)}</span>`,
+      '部署者': `<a class="mono" href="#/account?q=${esc(c.deployer)}">${esc(c.deployer)}</a>`,
+      '部署高度': c.created,
+      '代码大小': c.code_size + ' B',
+      '代码哈希': `<span class="mono">${esc(c.code_hash)}</span>`,
+      '余额': esc(trc(c.balance)) + ' TRC',
+      'nonce': c.nonce,
+    })}</div>
+    <h2>存储</h2>
+    <div class="panel"><table><thead><tr><th>槽位</th><th>值</th></tr></thead>
+      <tbody>${rows}</tbody></table></div>
+    <h2>字节码</h2>
+    <div class="panel"><pre>${esc(c.code)}</pre></div>`);
 }
 
 function renderTransfer() {
@@ -416,6 +456,7 @@ async function route() {
     if (path === '/account') return renderAccount(params.get('q') || '');
     if (path === '/validators') return renderValidators();
     if (path === '/contracts') return renderContracts();
+    if (path === '/contract') return renderContract(params.get('q') || '');
     if (path === '/transfer') return renderTransfer();
     if (path === '/did') return renderDid(params.get('q') || '');
     view(`<div class="note">未知页面：${esc(path)}</div>`);
