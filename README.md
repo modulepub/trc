@@ -100,7 +100,7 @@ Rust 版节点（`node/`）尚未入库；当前只有 Python devnode。
     devnode/ui_v4.html        浏览页：概览 / 区块 / 交易 / 账户 / 验证者 / DID 解析（hash 路由）
     devnode/run_v4.ps1        启动脚本：自动找一个可用的 Python 3（避开 Store 占位符）
     devnode/fund_v4.py        用验证者种子给 DID 打币；--new-wallet 生成钱包
-    devnode/test_v4_node.py   节点自检，63 项
+    devnode/test_v4_node.py   节点自检，66 项
 
 ```powershell
 python devnode/server_v4.py                 # 127.0.0.1:8790，首次生成 genesis-v4-key.json / genesis-v4.json
@@ -108,10 +108,10 @@ python devnode/server_v4.py                 # 127.0.0.1:8790，首次生成 gene
 powershell -ExecutionPolicy Bypass -File devnode\run_v4.ps1
 python devnode/fund_v4.py --new-wallet      # 输出 seed / 公钥 / DID
 python devnode/fund_v4.py <did> 100         # 给 DID 打 100 TRC（自动出块）
-python devnode/test_v4_node.py              # 期望 63 PASS
+python devnode/test_v4_node.py              # 期望 66 PASS
 ```
 
-浏览器打开 <http://127.0.0.1:8790/> 是节点自带浏览页，页面与 v1 浏览器一一对应：`#/` 概览、`#/blocks` 区块列表、`#/block?q=` 区块详情、`#/txs` 交易列表、`#/tx?q=` 交易详情、`#/account?q=` 账户（余额 / nonce / 公钥 / 交易历史 / DID 文档）、`#/validators` 验证者与创世参数、`#/contracts` 与 `#/transfer` 说明 v4.4 暂不可用的原因。搜索框收 DID / id32 / 区块高度或哈希 / 交易哈希；`/?q=<DID>` 可直接带查询。
+浏览器打开 <http://127.0.0.1:8790/> 是节点自带浏览页，页面与 v1 浏览器一一对应：`#/` 概览、`#/blocks` 区块列表、`#/block?q=` 区块详情、`#/txs` 交易列表、`#/tx?q=` 交易详情、`#/account?q=` 账户（余额 / nonce / 公钥 / 交易历史 / DID 文档）、`#/validators` 验证者与创世参数、`#/contracts` 与 `#/transfer` 说明 v4.4 暂不可用的原因。搜索框收 DID / id32 / 区块高度或哈希 / 交易哈希；`/?q=<DID>` 可直接带查询。页脚标注「基于后量子算法 ML-DSA-65（NIST FIPS 204），符合 Web3 规范」、项目地址（GitHub）与文档入口（module.pub）；顶栏也有文档与 GitHub 图标。
 
 - RPC：`status`、`blocks`、`block`、`tx`、`txs`、`account`、`did`、`params`、`validators`、`check_sig`、`prepare`、`submit`、`mine`；`account` 的 `q` 收 DID 或 id32，返回余额、nonce、公钥与交易历史；`blocks` / `txs` 支持 `limit` + `offset` 分页并返回 `total`。
 - `GET /did/{did}` 返回 `application/did+ld+json`；公钥只在首笔交易后写入 0x09 叶，之前解析为 `notFound`。
@@ -154,7 +154,7 @@ python contracts/test_gc.py       # 四期业务自检（54 项）
 ## 当前进度
 
 - M0：编码与状态树冻结，向量已定，参考实现与三套自检可复现（22 / 20 / 8+10）。
-- v4.4：签名改 ML-DSA-65，账户标识改 `did:trc`（DID）；新增 §3.9 示例、§8.8 迁移、§10.1 优化；网络层规范保留在 §4.13 / §E2.4。参考层与单节点（含浏览页）已实现（`test_v4.py` 51 项、`test_v4_node.py` 63 项全绿，ML-DSA-65 逐字节对上 `pq_vectors.json`）；v4.4 是新链，不做迁移。
+- v4.4：签名改 ML-DSA-65，账户标识改 `did:trc`（DID）；新增 §3.9 示例、§8.8 迁移、§10.1 优化；网络层规范保留在 §4.13 / §E2.4。参考层与单节点（含浏览页）已实现（`test_v4.py` 51 项、`test_v4_node.py` 66 项全绿，ML-DSA-65 逐字节对上 `pq_vectors.json`）；v4.4 是新链，不做迁移。
 - M1-lite：单节点可跑（创世、转账、出块、RPC）；抽签仍按 N=1 退化；网络层实现未开始。
 - M4-lite：合约层落地。devnode EVM 补上跨合约调用、合约账户余额、区块时间与回滚；GC 合约（GC份额 / GC股本 / GC分润）编译、部署、对账、四期自检与 RPC 冒烟全绿。
 - 未做：多节点抽签、网络层实现、把区块时间写进区块头、证明确认界面。
