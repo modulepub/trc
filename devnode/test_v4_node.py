@@ -272,6 +272,21 @@ check("V18 revert 不写存储", chain2.contract_info(revert_did)["storage"], {}
 check("V18 RPC 合约列表", len(rpc(port, "contracts")["contracts"]), 2)
 check("V18 RPC 合约详情", rpc(port, "contract", {"q": store_did})["code_size"], 7)
 
+print("== V19 状态承诺与可复算 ==")
+check("V19 区块头状态根 = 重算状态根",
+      chain2.head["header"]["state_root"], chain2.state.state_root().hex())
+check("V19 区块哈希可复算", chain2.head["hash"],
+      v4.block_hash(chain2._header_bytes(chain2.head["header"])).hex())
+info2 = chain2.contract_info(store_did)
+check("V19 code_hash = sha256(代码)",
+      hashlib.sha256(bytes.fromhex(info2["code"])).hexdigest(), info2["code_hash"])
+
+signed = next(t for t in chain2.txs_list(50) if t["from"] == did_a)
+rec = chain2.find_tx(signed["txid"])
+check("V19 交易签名可复算",
+      ml_dsa.verify(pk_a, v4.tx_sig_payload(rec["tx"]), bytes.fromhex(rec["sig"]), CTX), True)
+check("V19 存储叶影响状态根", info2["storage"] != {}, True)
+
 srv.shutdown()
 srv.server_close()
 

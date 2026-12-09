@@ -100,7 +100,8 @@ Rust 版节点（`node/`）尚未入库；当前只有 Python devnode。
     devnode/ui_v4.html        浏览页：概览 / 区块 / 交易 / 账户 / 验证者 / DID 解析（hash 路由）
     devnode/run_v4.ps1        启动脚本：自动找一个可用的 Python 3（避开 Store 占位符）
     devnode/fund_v4.py        用验证者种子给 DID 打币；--new-wallet 生成钱包
-    devnode/test_v4_node.py   节点自检，83 项
+    devnode/demo_contract_v4.py  部署并调用一个合约（可接 solc artifact），打印 gas 与存储
+    devnode/test_v4_node.py   节点自检，88 项
 
 ```powershell
 python devnode/server_v4.py                 # 127.0.0.1:8790，首次生成 genesis-v4-key.json / genesis-v4.json
@@ -108,7 +109,9 @@ python devnode/server_v4.py                 # 127.0.0.1:8790，首次生成 gene
 powershell -ExecutionPolicy Bypass -File devnode\run_v4.ps1
 python devnode/fund_v4.py --new-wallet      # 输出 seed / 公钥 / DID
 python devnode/fund_v4.py <did> 100         # 给 DID 打 100 TRC（自动出块）
-python devnode/test_v4_node.py              # 期望 83 PASS
+python devnode/test_v4_node.py              # 期望 88 PASS
+python devnode/demo_contract_v4.py          # 部署/调用内置 SSTORE 合约
+python devnode/demo_contract_v4.py --artifact build/Counter.json   # solc 编的合约
 ```
 
 浏览器打开 <http://127.0.0.1:8790/> 是节点自带浏览页，页面与 v1 浏览器一一对应：`#/` 概览、`#/blocks` 区块列表、`#/block?q=` 区块详情、`#/txs` 交易列表、`#/tx?q=` 交易详情、`#/account?q=` 账户（余额 / nonce / 公钥 / 交易历史 / DID 文档）、`#/validators` 验证者与创世参数、`#/contracts` 合约列表、`#/contract?q=` 合约详情（代码、存储）、`#/did?q=` DID 解析。搜索框收 DID / id32 / 区块高度或哈希 / 交易哈希；`/?q=<DID>` 可直接带查询。页脚标注「基于后量子算法 ML-DSA-65（NIST FIPS 204），符合 Web3 规范」、项目地址（GitHub）与文档入口（module.pub）；顶栏也有文档与 GitHub 图标。
@@ -128,6 +131,7 @@ python devnode/test_v4_node.py              # 期望 83 PASS
 - 状态：运行时代码哈希写进 0x01 账户叶的 `code_hash`，合约存储写 0x02 叶（`id32 ‖ slot32`），所以 `state_root` 覆盖合约状态。
 - 计费：部署 `64,000 + gas`、调用 `21,000 + gas`，手续费 = `gas_used × 690,000,000,000,000`；revert 不写状态，但 gas 照扣、nonce 照增。
 - 限制：`ecrecover` 禁用、`PQVERIFY` 预编译未实现、EVM 内 `CREATE` 暂不支持、合约名称登记（0x08）未做。
+- 验证是真的：`demo_contract_v4.py --artifact` 可以部署 solc 0.8.26 编译出来的 Counter，`set(7)` / `add(5)` 后存储槽从 7 变 12；`test_v4_node.py` 的 V19 还会重算 `state_root`、`block_hash`、`code_hash` 与交易签名，确认头里提交的是真实状态。
 
 
 ## 合约层（GC 模式）
@@ -165,7 +169,7 @@ python contracts/test_gc.py       # 四期业务自检（54 项）
 ## 当前进度
 
 - M0：编码与状态树冻结，向量已定，参考实现与三套自检可复现（22 / 20 / 8+10）。
-- v4.4：签名改 ML-DSA-65，账户标识改 `did:trc`（DID）；新增 §3.9 示例、§8.8 迁移、§10.1 优化；网络层规范保留在 §4.13 / §E2.4。参考层、单节点（含浏览页）与受限 EVM 合约已实现（`test_v4.py` 51 项、`test_v4_node.py` 83 项全绿，ML-DSA-65 逐字节对上 `pq_vectors.json`）；v4.4 是新链，不做迁移。
+- v4.4：签名改 ML-DSA-65，账户标识改 `did:trc`（DID）；新增 §3.9 示例、§8.8 迁移、§10.1 优化；网络层规范保留在 §4.13 / §E2.4。参考层、单节点（含浏览页）与受限 EVM 合约已实现（`test_v4.py` 51 项、`test_v4_node.py` 88 项全绿，ML-DSA-65 逐字节对上 `pq_vectors.json`）；v4.4 是新链，不做迁移。
 - M1-lite：单节点可跑（创世、转账、出块、RPC）；抽签仍按 N=1 退化；网络层实现未开始。
 - M4-lite：合约层落地。devnode EVM 补上跨合约调用、合约账户余额、区块时间与回滚；GC 合约（GC份额 / GC股本 / GC分润）编译、部署、对账、四期自检与 RPC 冒烟全绿。
 - 未做：多节点抽签、网络层实现、把区块时间写进区块头、证明确认界面；v4.4 合约侧的 `PQVERIFY` 预编译、EVM 内 `CREATE`、合约名称登记（0x08）。
