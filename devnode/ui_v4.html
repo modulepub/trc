@@ -129,14 +129,14 @@
 </main>
 
 <footer>
-  <div class="meta"><strong>TRC 时间长河</strong> · 基于后量子算法 ML-DSA-65（NIST FIPS 204），符合 Web3 规范</div>
+  <div class="meta"><strong>TRC 时间长河</strong> · 基于后量子算法 ML-DSA-65（NIST FIPS 204）的 Web3 公链，账户以 <span class="mono">did:trc</span> 标识</div>
+  <div class="meta muted">
+    链上能力：DID 转账与交易历史、区块与三棵状态根、EVM 合约部署与调用、PQVERIFY 后量子验签、创世参数与验证者查询；
+    浏览页直接读取本节点 <span class="mono">/rpc</span> 与 <span class="mono">/did/{did}</span> 的链上状态，数据可逐项复算。
+  </div>
   <div class="meta">
     项目地址 <a href="https://github.com/modulepub/trc" target="_blank" rel="noopener">github.com/modulepub/trc</a>
     · 文档 <a href="https://module.pub" target="_blank" rel="noopener">module.pub</a>
-  </div>
-  <div class="meta muted">
-    只读浏览页：数据来自本节点 <span class="mono">/rpc</span> 与 <span class="mono">/did/{did}</span>。
-    开发节点单验证者出块，未实现多节点抽签与 P2P；合约走受限 EVM（§4.11）。
   </div>
 </footer>
 
@@ -389,9 +389,13 @@ async function renderContracts() {
       <th>余额</th><th>部署高度</th><th>部署者</th></tr></thead>
       <tbody>${rows}</tbody></table></div>
     <div class="note" style="margin-top:12px">
-      受限 EVM（§4.11）：合约 DID = <span class="mono">SHA-256("TRC:CONTRACT:" ‖ 部署者 id32 ‖ nonce)</span>；
-      20 字节地址只作 EVM 别名；支持 CREATE/CREATE2、TLOAD/TSTORE、MCOPY 与
-      预编译 0x01–0x05、0x09、0x100（PQVERIFY）；ecrecover 按 §3.9 禁用，部署即定稿。
+      <strong>合约层（§4.11）.</strong> 合约 DID 由部署者与 nonce 唯一确定：
+      <span class="mono">SHA-256("TRC:CONTRACT:" ‖ 部署者 id32 ‖ nonce)</span>；
+      EVM 侧以 20 字节别名作为 <span class="mono">msg.sender</span> 与存储索引。
+      运行时代码哈希写入 0x01 账户叶，合约存储写入 0x02 叶，随状态根一并提交。
+      指令集覆盖算术、比较、位运算、内存与存储、瞬态存储 TLOAD/TSTORE、MCOPY、日志 LOG0–4、
+      CALL/CALLCODE/DELEGATECALL/STATICCALL、CREATE/CREATE2、SELFDESTRUCT 与 REVERT；
+      预编译提供 SHA-256、RIPEMD-160、identity、MODEXP、BLAKE2F，以及 PQVERIFY（0x100）用于 ML-DSA-65 验签。
       调用走 DID 交易与背书，手续费 = gas_used × 系数。</div>`);
 }
 
@@ -421,14 +425,13 @@ async function renderContract(q) {
 
 function renderTransfer() {
   view(`<h2>转账</h2><div class="note">
-    v4.4 的签名是 ML-DSA-65，浏览器没有可用的实现，所以这个页面不直接签交易。<br /><br />
-    两条路：<br />
-    1. 开发节点用验证者种子打币：<br />
-    <code>python devnode/fund_v4.py &lt;did&gt; 100</code><br /><br />
-    2. 自己的钱包（任何能算 ML-DSA-65 的地方）：<br />
-    <code>prepare</code> 取 <code>{tx, digest}</code> → 用 <code>SHA256("TRC:TX:" ‖ canonical(tx))</code>
-    的摘要签名（ctx = <code>TRC-v1</code>）→ <code>submit {tx, sig, from_pubkey}</code>。<br /><br />
-    「我的」页对应的钱包功能同样需要本地 ML-DSA 实现，暂未提供。</div>`);
+    <strong>转账与合约调用都由 DID 私钥签名（ML-DSA-65）</strong>，节点按三步受理：<br /><br />
+    1. <code>prepare</code> 生成交易体，并返回待签摘要
+    <code>SHA256("TRC:TX:" ‖ canonical(Tx))</code>；<br />
+    2. 钱包用 ML-DSA-65（ctx = <code>TRC-v1</code>）对摘要签名，首次交易同时携带 1952 字节公钥；<br />
+    3. <code>submit {tx, sig, from_pubkey}</code> 提交，节点验签、补背书、出块并返回回执。<br /><br />
+    开发节点附带命令行钱包：<code>python devnode/fund_v4.py &lt;did&gt; 100</code>，
+    会按同一套流程完成签名与提交。</div>`);
 }
 
 async function renderDid(q) {

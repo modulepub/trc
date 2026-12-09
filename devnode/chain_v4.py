@@ -557,10 +557,11 @@ class ChainV4:
                 host.revert(snap)
                 return False, gas, r.get("output", b""), r.get("error") or "code too large"
             code = r["output"]
-            self._commit_host(host, amap, height)
+            host.set_code(to_alias, code)
             self.contracts[to_id.hex()] = {"code": code.hex(), "created": height,
                                            "alias": to_alias.hex(),
                                            "deployer": tx["from_did"]}
+            self._commit_host(host, amap, height)
             bal, _n, _c = self.state.accounts.get(to_id, (0, 0, v4.ZERO32))
             self.state.accounts[to_id] = (bal, 1, hashlib.sha256(code).digest())
             return True, gas, b"", ""
@@ -579,6 +580,38 @@ class ChainV4:
         if 0 <= n < len(self.blocks):
             return bytes.fromhex(self.blocks[n]["hash"])
         return b"\0" * 32
+
+    def eth_call(self, to_hex: str, data_hex: str) -> dict:
+        """只读 eth_call：按 EVM 别名找合约 DID，在独立 Host 上执行，不提交状态。"""
+        try:
+            alias = bytes.fromhex(to_hex.removeprefix("0x"))
+            data = bytes.fromhex(data_hex.removeprefix("0x")) if data_hex else b""
+        except ValueError:
+            return {"error": "bad_hex"}
+        amap = self._alias_map()
+        id32 = amap.get(alias)
+        if id32 is None or id32.hex() not in self.contracts:
+            return {"error": "contract not found"}
+        accounts = {}
+        for a, i in amap.items():
+            bal, nonce, _c = self.state.accounts.get(i, (0, 0, v4.ZERO32))
+            accounts[a] = [bal, nonce]
+        codes = {}
+        for id32hex, rec in self.contracts.items():
+            i = bytes.fromhex(id32hex)
+            codes[self.evm_alias(did_trc.did_from_id32(i))] = bytes.fromhex(rec["code"])
+        storage = {}
+        for i, slots in self.state.storage.items():
+            storage[self.evm_alias(did_trc.did_from_id32(i))] = dict(slots)
+        host = Host(codes, storage, accounts, trc_keccak.keccak256,
+                    chain_id=CHAIN_ID, timestamp=self.height, number=self.height,
+                    coinbase=self.evm_alias(self.did), gas_limit=30_000_000,
+                    gas_price=v4.COEFFICIENT, origin=alias,
+                    blockhash=self._evm_blockhash, pqverify=self._pqverify)
+        r = EVM(None, data, address=alias, caller=alias, host=host, read_only=True).run()
+        if not r["ok"]:
+            return {"error": r.get("error") or "revert", "output": r.get("output", b"").hex()}
+        return {"ok": True, "output": r.get("output", b"").hex(), "gas_used": r["gas_used"]}
 
     def submit(self, tx: dict, sig_hex: str, from_pubkey_hex: str = "") -> dict:
         tx = self._normalize_tx(tx)

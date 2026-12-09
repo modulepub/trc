@@ -70,6 +70,28 @@ class Handler(BaseHTTPRequestHandler):
         self._send(404, json.dumps({"error": "not found"}))
 
     def do_POST(self):
+        if self.path == "/eth":
+            try:
+                n = int(self.headers.get("Content-Length", 0))
+                req = json.loads(self.rfile.read(n) or b"{}")
+            except json.JSONDecodeError:
+                return self._send(400, json.dumps({"error": "bad json"}))
+            method = req.get("method", "")
+            params = req.get("params") or []
+            rid = req.get("id", 1)
+            if method != "eth_call":
+                return self._send(200, json.dumps({
+                    "jsonrpc": "2.0", "id": rid,
+                    "error": {"code": -32601, "message": "unsupported method"}}))
+            call = params[0] if params else {}
+            with LOCK:
+                r = self.chain.eth_call(str(call.get("to", "")), str(call.get("data", "")))
+            if "error" in r and not r.get("ok"):
+                out = {"jsonrpc": "2.0", "id": rid,
+                       "error": {"code": -32000, "message": str(r["error"])}}
+            else:
+                out = {"jsonrpc": "2.0", "id": rid, "result": "0x" + r.get("output", "")}
+            return self._send(200, json.dumps(out, ensure_ascii=False))
         if self.path != "/rpc":
             return self._send(404, json.dumps({"error": "not found"}))
         try:
