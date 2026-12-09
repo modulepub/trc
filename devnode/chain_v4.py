@@ -29,6 +29,21 @@ GENESIS_BALANCE = 500_000_000 * S        # 创世半量
 GENESIS_STAKE = 10_000 * S
 FEE = v4.GAS_TRANSFER * v4.COEFFICIENT   # 1.0005 TRC
 
+# 创世参数（§3.10 的 params；本链是新链，不迁移任何旧状态）
+PARAMS = {
+    "block_gas_limit": v4.BLOCK_GAS_LIMIT,
+    "registry_lag_k": 8,
+    "checkin_window_w": 10,
+    "min_stake": str(1000 * S),
+    "crypto_suite": "ML-DSA-65",
+    "did_method": "trc",
+    "max_did_len": v4.MAX_DID_LEN,
+    "max_pubkey_len": v4.MAX_PUBKEY_LEN,
+    "max_sig_len": v4.MAX_SIG_LEN,
+    "coefficient": v4.COEFFICIENT,
+    "gas_transfer": v4.GAS_TRANSFER,
+}
+
 
 class ChainV4:
     def __init__(self, data_dir=None, auto_mine=True, seed_hex=None):
@@ -36,10 +51,13 @@ class ChainV4:
         os.makedirs(self.data_dir, exist_ok=True)
         self.key_file = os.path.join(self.data_dir, "genesis-v4-key.json")
         self.chain_file = os.path.join(self.data_dir, "chain-v4.json")
+        self.genesis_file = os.path.join(self.data_dir, "genesis-v4.json")
         self.auto_mine = auto_mine
         self.mempool = []
         self.blocks = []
         self.validators = []
+        self.params = dict(PARAMS)
+        self.genesis_alloc = {}
 
         seed = self._load_or_create_seed(seed_hex)
         self.pk, self.sk = ml_dsa.keygen(seed)
@@ -48,6 +66,7 @@ class ChainV4:
         self.state = V4State()
         if not self._load():
             self._genesis()
+        self._load_genesis_doc()
 
     # ------------------------------------------------------------ 密钥与持久化
 
@@ -108,6 +127,7 @@ class ChainV4:
     def _genesis(self):
         self.state.accounts[self.id32] = (GENESIS_BALANCE, 0, v4.ZERO32)
         self.state.keys[self.id32] = (self.pk, v4.ALGO_ML_DSA_65, 0)
+        self.genesis_alloc = {self.did: str(GENESIS_BALANCE)}
         self.validators = [{"slot": 0, "pubkey": self.pk.hex(),
                             "stake": GENESIS_STAKE, "status": "active"}]
         header = {"version": v4.VERSION, "chain_id": CHAIN_ID, "height": 0,
@@ -122,6 +142,68 @@ class ChainV4:
                         "sig": self._sign(v4.block_sig_payload(bh)).hex(),
                         "txs": [], "seen_at": self._now()}]
         self.save()
+
+    # ------------------------------------------------------------ 创世表
+
+    def _load_genesis_doc(self):
+        if os.path.exists(self.genesis_file):
+            try:
+                d = json.load(open(self.genesis_file, encoding="utf-8"))
+                if isinstance(d.get("params"), dict):
+                    self.params = d["params"]
+                if isinstance(d.get("alloc"), dict):
+                    self.genesis_alloc = d["alloc"]
+                if d.get("genesis_hash"):
+                    return
+            except Exception:
+                pass
+        self._write_genesis_doc()
+
+    def _write_genesis_doc(self):
+        doc = {
+            "chain_id": CHAIN_ID,
+            "version": v4.VERSION,
+            "alloc": dict(sorted(self.genesis_alloc.items())),
+            "validators": [self._validator_view(v) for v in self.validators],
+            "params": self.params,
+            "genesis_hash": self.blocks[0]["hash"] if self.blocks else "",
+        }
+        tmp = self.genesis_file + ".tmp"
+        with open(tmp, "w", encoding="utf-8") as f:
+            json.dump(doc, f, ensure_ascii=False, indent=1, sort_keys=True)
+        os.replace(tmp, self.genesis_file)
+
+    @staticmethod
+    def _validator_view(val):
+        pk = bytes.fromhex(val["pubkey"])
+        return {"slot": val["slot"], "did": did_trc.did_of(pk),
+                "pubkey": val["pubkey"], "stake": str(val["stake"]),
+                "status": val["status"]}
+
+    def params_info(self) -> dict:
+        return {"chain_id": CHAIN_ID, "version": v4.VERSION,
+                "genesis_hash": self.blocks[0]["hash"],
+                "params": self.params,
+                "validators": [self._validator_view(v) for v in self.validators]}
+
+    def validators_info(self) -> dict:
+        return {"registry_root": self.head["header"]["registry_root"],
+                "validators": [self._validator_view(v) for v in self.validators]}
+
+    def check_sig(self, pubkey_hex: str, digest_hex: str, sig_hex: str,
+                  ctx="TRC-v1") -> dict:
+        try:
+            pk = bytes.fromhex(pubkey_hex)
+            digest = bytes.fromhex(digest_hex)
+            sig = bytes.fromhex(sig_hex)
+        except ValueError:
+            return {"error": "bad_hex"}
+        if len(pk) != v4.MAX_PUBKEY_LEN:
+            return {"error": "bad_pubkey_len"}
+        if len(digest) != 32:
+            return {"error": "bad_digest_len"}
+        c = ctx.encode("utf-8") if isinstance(ctx, str) else ctx
+        return {"ok": ml_dsa.verify(pk, digest, sig, c)}
 
     # ------------------------------------------------------------ 根与编码
 

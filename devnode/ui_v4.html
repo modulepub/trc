@@ -1,0 +1,269 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>TRC 时间长河 · v4.4 节点</title>
+<style>
+  :root{
+    --bg:#0a0e14; --panel:#111722; --panel2:#0d131d; --line:#1e2633;
+    --text:#e6edf7; --muted:#8b98ab; --accent:#4f8cff; --ok:#3fb950; --bad:#f85149;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--text);
+       font:14px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI","Microsoft YaHei",sans-serif}
+  a{color:var(--accent);text-decoration:none}
+  header{display:flex;align-items:center;gap:14px;padding:14px 28px;
+         border-bottom:1px solid var(--line);background:rgba(10,14,20,.92);
+         position:sticky;top:0;backdrop-filter:blur(8px);z-index:5}
+  .dot{width:9px;height:9px;border-radius:50%;background:var(--ok);
+       box-shadow:0 0 10px var(--ok)}
+  .brand{font-weight:600;font-size:15px;letter-spacing:.2px}
+  .tag{font-size:12px;color:var(--muted);border:1px solid var(--line);
+       border-radius:999px;padding:2px 10px}
+  .spacer{flex:1}
+  .live{font-size:12px;color:var(--muted)}
+  main{max-width:1180px;margin:0 auto;padding:24px 28px 60px}
+  h2{font-size:13px;font-weight:600;color:var(--muted);letter-spacing:1px;
+     text-transform:uppercase;margin:28px 0 12px}
+  .cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(158px,1fr));gap:12px}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px 16px}
+  .card .k{font-size:12px;color:var(--muted)}
+  .card .v{font-size:24px;font-weight:600;margin-top:4px}
+  .card .s{font-size:12px;color:var(--muted);margin-top:2px}
+  .search{display:flex;gap:10px;margin-top:22px}
+  .search input{flex:1;background:var(--panel);border:1px solid var(--line);
+    border-radius:10px;padding:11px 14px;color:var(--text);font-size:14px;outline:none}
+  .search input:focus{border-color:var(--accent)}
+  .search button{background:var(--accent);border:0;border-radius:10px;color:#fff;
+    font-size:14px;padding:0 22px;cursor:pointer}
+  .search button:hover{filter:brightness(1.08)}
+  .hint{color:var(--muted);font-size:12px;margin-top:8px}
+  .panel{background:var(--panel);border:1px solid var(--line);border-radius:12px;
+         overflow:hidden;margin-top:10px}
+  .panel.hidden{display:none}
+  .panel .head{display:flex;align-items:center;gap:10px;padding:12px 16px;
+               border-bottom:1px solid var(--line);font-size:13px;color:var(--muted)}
+  table{width:100%;border-collapse:collapse}
+  th,td{text-align:left;padding:11px 16px;border-bottom:1px solid var(--line);
+        font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  th{color:var(--muted);font-weight:500;font-size:12px}
+  tr:last-child td{border-bottom:0}
+  tbody tr{cursor:pointer}
+  tbody tr:hover{background:var(--panel2)}
+  .mono{font-family:ui-monospace,SFMono-Regular,Consolas,"Courier New",monospace}
+  .ok{color:var(--ok)}
+  .bad{color:var(--bad)}
+  .muted{color:var(--muted)}
+  .kv{display:grid;grid-template-columns:150px 1fr;gap:6px 16px;padding:14px 16px}
+  .kv .k{color:var(--muted)}
+  .kv .v{word-break:break-all}
+  pre{background:var(--panel2);border-top:1px solid var(--line);margin:0;
+      padding:14px 16px;overflow:auto;font-size:12px;color:#b8c4d6}
+  footer{max-width:1180px;margin:40px auto 0;padding:0 28px;color:var(--muted);font-size:12px}
+</style>
+</head>
+<body>
+<header>
+  <span class="dot"></span>
+  <span class="brand">TRC 时间长河</span>
+  <span class="tag">v4.4 · version 2</span>
+  <span class="tag" id="node">…</span>
+  <span class="spacer"></span>
+  <span class="live" id="live">连接中…</span>
+</header>
+
+<main>
+  <div class="cards" id="cards"></div>
+
+  <div class="search">
+    <input id="q" placeholder="DID / id32 / 区块高度或哈希 / 交易哈希" autocomplete="off" />
+    <button id="go">查询</button>
+  </div>
+  <div class="hint">签名是 ML-DSA-65，账户标识是 <span class="mono">did:trc:z…</span>；金额单位 TRC。</div>
+
+  <div class="panel hidden" id="result">
+    <div class="head"><span id="result-title">查询结果</span></div>
+    <div id="result-body"></div>
+  </div>
+
+  <h2>最新区块</h2>
+  <div class="panel">
+    <table>
+      <thead><tr><th>高度</th><th>区块哈希</th><th>交易</th><th>gas</th><th>状态根</th><th>时间</th></tr></thead>
+      <tbody id="blocks"></tbody>
+    </table>
+  </div>
+
+  <h2>最近交易</h2>
+  <div class="panel">
+    <table>
+      <thead><tr><th>交易哈希</th><th>从</th><th>到</th><th>金额</th><th>状态</th><th>块</th></tr></thead>
+      <tbody id="txs"></tbody>
+    </table>
+  </div>
+</main>
+
+<footer>
+  只读浏览页：数据来自本节点 <span class="mono">/rpc</span> 与 <span class="mono">/did/{did}</span>。
+  开发节点单验证者出块，未实现多节点抽签与 P2P。
+</footer>
+
+<script>
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const short = (h, n = 12) => h ? h.slice(0, n) + '…' + h.slice(-6) : '—';
+const isHex = s => /^[0-9a-fA-F]+$/.test(s);
+const trc = v => (Number(v) / 1e18).toLocaleString('zh-CN', { maximumFractionDigits: 6 });
+const when = ms => ms ? new Date(ms).toLocaleString('zh-CN', { hour12: false }) : '—';
+
+async function api(method, params = {}) {
+  const r = await fetch('/rpc', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ method, params }),
+  });
+  return r.json();
+}
+
+function cards(s) {
+  const items = [
+    ['当前高度', s.height, `区块 ${s.blocks} 个`],
+    ['账户数', s.accounts, '状态叶'],
+    ['DID 数', s.dids, '已上链公钥'],
+    ['内存池', s.mempool, '待打包交易'],
+    ['一笔转账', '1.0005', 'TRC（1,450 gas）'],
+    ['链号', s.chain_id, `version ${s.version}`],
+  ];
+  $('#cards').innerHTML = items.map(([k, v, sub]) =>
+    `<div class="card"><div class="k">${esc(k)}</div><div class="v">${esc(v)}</div>` +
+    `<div class="s">${esc(sub)}</div></div>`).join('');
+}
+
+function blockRow(b) {
+  return `<tr data-h="${b.height}">
+    <td class="mono">${b.height}</td>
+    <td class="mono">${esc(short(b.hash))}</td>
+    <td>${b.txs}</td>
+    <td class="mono">${b.gas_used.toLocaleString()}</td>
+    <td class="mono">${esc(short(b.state_root))}</td>
+    <td class="muted">${esc(when(b.seen_at))}</td></tr>`;
+}
+
+function txRow(t) {
+  const cls = t.status === 'success' ? 'ok' : 'bad';
+  return `<tr data-tx="${esc(t.txid)}">
+    <td class="mono">${esc(short(t.txid))}</td>
+    <td class="mono">${esc(short(t.from, 10))}</td>
+    <td class="mono">${esc(short(t.to, 10))}</td>
+    <td>${esc(trc(t.amount))} TRC</td>
+    <td class="${cls}">${t.status === 'success' ? '成功' : '失败'}</td>
+    <td class="mono">${t.height}</td></tr>`;
+}
+
+async function refresh() {
+  const s = await api('status');
+  if (s.error) { $('#live').textContent = '节点无响应'; return; }
+  $('#node').textContent = `高度 ${s.height}`;
+  $('#live').textContent = '已连接 · ' + new Date().toLocaleTimeString('zh-CN', { hour12: false });
+  cards(s);
+  const b = await api('blocks', { limit: 10 });
+  $('#blocks').innerHTML = (b.blocks || []).map(blockRow).join('') ||
+    '<tr><td colspan="6" class="muted">还没有区块</td></tr>';
+  const t = await api('txs', { limit: 10 });
+  $('#txs').innerHTML = (t.txs || []).map(txRow).join('') ||
+    '<tr><td colspan="6" class="muted">还没有交易</td></tr>';
+}
+
+function showResult(title, bodyHtml, raw) {
+  const panel = $('#result');
+  panel.classList.remove('hidden');
+  $('#result-title').textContent = title;
+  $('#result-body').innerHTML = bodyHtml + (raw ? `<pre>${esc(JSON.stringify(raw, null, 2))}</pre>` : '');
+  panel.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+}
+
+function kv(obj) {
+  return `<div class="kv">${Object.entries(obj).map(([k, v]) =>
+    `<div class="k">${esc(k)}</div><div class="v">${esc(v)}</div>`).join('')}</div>`;
+}
+
+async function showAccount(did) {
+  const a = await api('account', { q: did });
+  if (a.error) return showResult('查询失败', `<div class="kv"><div class="k">错误</div><div class="v">${esc(a.error)}</div></div>`, a);
+  const doc = await (await fetch('/did/' + encodeURIComponent(did))).json();
+  showResult('账户 · ' + short(did, 22), kv({
+    'DID': a.did,
+    'id32': a.id32,
+    '余额': trc(a.balance) + ' TRC',
+    'nonce': a.nonce,
+    '公钥': a.pubkey ? short(a.pubkey, 24) : '（首笔交易后上链）',
+    '公钥高度': a.created_at ?? '—',
+    'DID 文档': doc.didDocument ? '有' : 'notFound',
+  }), { account: a, didDocument: doc.didDocument });
+}
+
+async function showBlock(q) {
+  const b = await api('block', { q });
+  if (b.error) return showResult('查询失败', kv({ 错误: b.error }), b);
+  showResult('区块 #' + b.header.height, kv({
+    '高度': b.header.height,
+    '哈希': b.hash,
+    '父哈希': b.header.parent_hash,
+    '交易数': b.txs.length,
+    'gas': b.header.gas_used,
+    '状态根': b.header.state_root,
+    '身份表根': b.header.registry_root,
+    '交易根': b.header.tx_root,
+    '出块槽位': b.header.proposer_slot,
+    '时间': when(b.seen_at),
+  }), b);
+}
+
+async function showTx(q) {
+  const t = await api('tx', { q });
+  if (t.error) return showResult('查询失败', kv({ 错误: t.error }), t);
+  showResult('交易 ' + short(q), kv({
+    '交易哈希': q,
+    '从': t.tx.from_did,
+    '到': t.tx.to_did,
+    '金额': trc(t.tx.amount) + ' TRC',
+    'nonce': t.tx.nonce,
+    'gas': t.tx.gas_limit + ' × ' + t.tx.gas_price,
+    '状态': t.status,
+    '所属块': t.height,
+  }), t);
+}
+
+async function search() {
+  const q = $('#q').value.trim();
+  if (!q) return;
+  if (q.startsWith('did:trc:')) return showAccount(q);
+  if (/^\d+$/.test(q)) return showBlock(q);
+  if (isHex(q) && q.length === 64) {
+    const t = await api('tx', { q });
+    if (!t.error) return showTx(q);
+    return showBlock(q);
+  }
+  showResult('无法识别', kv({ 输入: q, 提示: 'DID / id32 / 区块高度或哈希 / 交易哈希' }), null);
+}
+
+$('#go').addEventListener('click', search);
+$('#q').addEventListener('keydown', e => { if (e.key === 'Enter') search(); });
+$('#blocks').addEventListener('click', e => {
+  const tr = e.target.closest('tr[data-h]');
+  if (tr) { $('#q').value = tr.dataset.h; showBlock(tr.dataset.h); }
+});
+$('#txs').addEventListener('click', e => {
+  const tr = e.target.closest('tr[data-tx]');
+  if (tr) { $('#q').value = tr.dataset.tx; showTx(tr.dataset.tx); }
+});
+
+refresh();
+setInterval(refresh, 5000);
+
+const initQ = new URLSearchParams(location.search).get('q');
+if (initQ) { $('#q').value = initQ; search(); }
+</script>
+</body>
+</html>

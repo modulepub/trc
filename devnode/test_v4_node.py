@@ -160,6 +160,41 @@ check("V15 RPC 打币", res["ok"], True)
 check("V15 打币后余额", rpc(port, "account", {"q": did_c})["balance"], str(7 * S))
 check("V15 RPC 未知方法", rpc(port, "nope")["error"], "unknown method: nope")
 
+print("== V16 创世参数 / 验证者 / 验签 / 浏览页 ==")
+import hashlib
+
+params = rpc(port, "params")
+check("V16 密码套件", params["params"]["crypto_suite"], "ML-DSA-65")
+check("V16 DID 方法", params["params"]["did_method"], "trc")
+check("V16 创世哈希", params["genesis_hash"], chain2.blocks[0]["hash"])
+check("V16 块 gas 上限", params["params"]["block_gas_limit"], v4.BLOCK_GAS_LIMIT)
+
+vals = rpc(port, "validators")
+check("V16 验证者数量", len(vals["validators"]), 1)
+check("V16 验证者 DID", vals["validators"][0]["did"], chain2.did)
+check("V16 身份表根", vals["registry_root"], chain2.head["header"]["registry_root"])
+
+digest = hashlib.sha256(b"TRC v4.4 check_sig").digest()
+sig_hex = ml_dsa.sign(chain2.sk, digest, CTX).hex()
+check("V16 check_sig 通过",
+      rpc(port, "check_sig", {"pubkey": chain2.pk.hex(), "digest": digest.hex(),
+                              "sig": sig_hex}), {"ok": True})
+check("V16 check_sig 换摘要失败",
+      rpc(port, "check_sig", {"pubkey": chain2.pk.hex(),
+                              "digest": hashlib.sha256(b"x").hexdigest(),
+                              "sig": sig_hex})["ok"], False)
+
+gpath = os.path.join(tmp, "genesis-v4.json")
+gdoc = json.load(open(gpath, encoding="utf-8"))
+check("V16 创世文件哈希", gdoc["genesis_hash"], chain2.blocks[0]["hash"])
+check("V16 创世文件参数", gdoc["params"]["crypto_suite"], "ML-DSA-65")
+check("V16 创世文件分配", len(gdoc["alloc"]), 1)
+
+code, body = http_get(port, "/")
+check("V16 浏览页状态码", code, 200)
+check("V16 浏览页内容", b"TRC" in body and b"v4.4" in body, True)
+check("V16 /status", json.loads(http_get(port, "/status")[1])["version"], 2)
+
 srv.shutdown()
 srv.server_close()
 

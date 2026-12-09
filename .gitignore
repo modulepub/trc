@@ -8,6 +8,7 @@ devnode/chain.json
 devnode/genesis-key.json
 devnode/chain-v4.json
 devnode/genesis-v4-key.json
+devnode/genesis-v4.json
 
 # 本地部署地址（随节点与环境变化）
 contracts/build/deployments*.json

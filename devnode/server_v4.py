@@ -23,6 +23,7 @@ sys.path.insert(0, HERE)
 import chain_v4
 
 LOCK = threading.Lock()
+UI_FILE = os.path.join(HERE, "ui_v4.html")
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -58,6 +59,12 @@ class Handler(BaseHTTPRequestHandler):
             return self._send(200, json.dumps(res, ensure_ascii=False),
                               "application/did+ld+json")
         if path == "/":
+            try:
+                raw = open(UI_FILE, "rb").read()
+            except FileNotFoundError:
+                return self._send(404, json.dumps({"error": "ui not found"}))
+            return self._send(200, raw, "text/html")
+        if path == "/status":
             with LOCK:
                 return self._send(200, json.dumps(self.chain.status(), ensure_ascii=False))
         self._send(404, json.dumps({"error": "not found"}))
@@ -103,6 +110,13 @@ class Handler(BaseHTTPRequestHandler):
                             str(p.get("from_pubkey", "")))
         if m == "mine":
             return c.mine()
+        if m == "params":
+            return c.params_info()
+        if m == "validators":
+            return c.validators_info()
+        if m == "check_sig":
+            return c.check_sig(str(p.get("pubkey", "")), str(p.get("digest", "")),
+                               str(p.get("sig", "")), p.get("ctx", "TRC-v1"))
         return {"error": f"unknown method: {m}"}
 
 
