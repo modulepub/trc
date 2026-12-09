@@ -279,10 +279,23 @@ class ChainV4:
             return {"error": "bad address"}
         bal, nonce, code = self.state.accounts.get(id32, (0, 0, v4.ZERO32))
         pub = self.state.keys.get(id32)
+        history = []
+        for b in reversed(self.blocks):
+            for env in b["txs"]:
+                tx = env["tx"]
+                if tx["from_did"] == did or tx["to_did"] == did:
+                    history.append({
+                        "txid": env["txid"], "from": tx["from_did"],
+                        "to": tx["to_did"], "amount": str(tx["amount"]),
+                        "status": env.get("status", "success"),
+                        "height": b["header"]["height"], "seen_at": b["seen_at"],
+                        "direction": "out" if tx["from_did"] == did else "in",
+                    })
         return {"did": did, "id32": id32.hex(), "balance": str(bal),
                 "nonce": nonce, "code_hash": code.hex(),
                 "pubkey": pub[0].hex() if pub else "",
-                "created_at": pub[2] if pub else None}
+                "created_at": pub[2] if pub else None,
+                "history": history[:50]}
 
     def resolve_did(self, did: str):
         try:
@@ -311,12 +324,13 @@ class ChainV4:
                 return time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(ts))
         return "1970-01-01T00:00:00Z"
 
-    def blocks_list(self, limit=50) -> list:
-        return [{"height": b["header"]["height"], "hash": b["hash"],
+    def blocks_list(self, limit=50, offset=0) -> list:
+        rows = [{"height": b["header"]["height"], "hash": b["hash"],
                  "parent": b["header"]["parent_hash"],
                  "state_root": b["header"]["state_root"],
                  "txs": len(b["txs"]), "gas_used": b["header"]["gas_used"],
-                 "seen_at": b["seen_at"]} for b in reversed(self.blocks)][:limit]
+                 "seen_at": b["seen_at"]} for b in reversed(self.blocks)]
+        return rows[offset:offset + limit]
 
     def find_block(self, q: str):
         for b in self.blocks:
@@ -336,17 +350,16 @@ class ChainV4:
                             "height": b["header"]["height"], "block_hash": b["hash"]}
         return None
 
-    def txs_list(self, limit=50) -> list:
+    def txs_list(self, limit=50, offset=0) -> list:
         out = []
         for b in reversed(self.blocks):
             for env in b["txs"]:
                 out.append({"txid": env["txid"], "from": env["tx"]["from_did"],
                             "to": env["tx"]["to_did"], "amount": str(env["tx"]["amount"]),
                             "status": env.get("status", "success"),
-                            "height": b["header"]["height"]})
-                if len(out) >= limit:
-                    return out
-        return out
+                            "height": b["header"]["height"],
+                            "seen_at": b["seen_at"]})
+        return out[offset:offset + limit]
 
     # ------------------------------------------------------------ 交易
 

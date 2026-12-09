@@ -195,6 +195,18 @@ check("V16 浏览页状态码", code, 200)
 check("V16 浏览页内容", b"TRC" in body and b"v4.4" in body, True)
 check("V16 /status", json.loads(http_get(port, "/status")[1])["version"], 2)
 
+print("== V17 分页与账户历史 ==")
+acc_a = rpc(port, "account", {"q": did_a})
+check("V17 账户历史条数", len(acc_a["history"]), 3)
+check("V17 历史含转入", any(h["direction"] == "in" for h in acc_a["history"]), True)
+check("V17 历史含转出", any(h["direction"] == "out" for h in acc_a["history"]), True)
+page = rpc(port, "blocks", {"limit": 2, "offset": 1})
+check("V17 区块分页", [b["height"] for b in page["blocks"]], [3, 2])
+check("V17 区块总数", page["total"], chain2.height + 1)
+tpage = rpc(port, "txs", {"limit": 1, "offset": 1})
+check("V17 交易分页", len(tpage["txs"]), 1)
+check("V17 交易总数", tpage["total"], 4)
+
 srv.shutdown()
 srv.server_close()
 

@@ -89,7 +89,9 @@ class Handler(BaseHTTPRequestHandler):
         if m == "status":
             return c.status()
         if m == "blocks":
-            return {"blocks": c.blocks_list(int(p.get("limit", 50)))}
+            limit = int(p.get("limit", 50))
+            offset = int(p.get("offset", 0))
+            return {"blocks": c.blocks_list(limit, offset), "total": len(c.blocks)}
         if m == "block":
             b = c.find_block(str(p.get("q", "")))
             return b or {"error": "block not found"}
@@ -97,7 +99,10 @@ class Handler(BaseHTTPRequestHandler):
             t = c.find_tx(str(p.get("q", "")))
             return t or {"error": "tx not found"}
         if m == "txs":
-            return {"txs": c.txs_list(int(p.get("limit", 50)))}
+            limit = int(p.get("limit", 50))
+            offset = int(p.get("offset", 0))
+            return {"txs": c.txs_list(limit, offset),
+                    "total": sum(len(b["txs"]) for b in c.blocks)}
         if m == "account":
             return c.account(str(p.get("q", "")))
         if m == "did":
