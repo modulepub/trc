@@ -17,6 +17,10 @@ ROOT = os.path.dirname(HERE)
 sys.path.insert(0, os.path.join(ROOT, "refimpl"))
 sys.path.insert(0, HERE)
 
+ARTIFACT_DIR = os.path.join(ROOT, "contracts", "build")
+SOURCE_DIR = os.path.join(ROOT, "contracts", "src")
+DEPLOYMENTS_V4 = os.path.join(ARTIFACT_DIR, "deployments-v4.json")
+
 import did_trc
 import ml_dsa
 import trc_keccak
@@ -54,6 +58,106 @@ PARAMS = {
 }
 
 
+def _strip_cbor_metadata(code: bytes) -> bytes:
+    """去掉 Solidity runtime 尾部的 CBOR metadata，避免编译器 metadata 哈希影响核对。"""
+    if len(code) < 4:
+        return code
+    n = int.from_bytes(code[-2:], "big")
+    if 0 < n <= 256 and n + 2 <= len(code):
+        return code[:-(n + 2)]
+    return code
+
+
+def _normalized_runtime(code: bytes, refs: dict) -> bytes:
+    """把构造期 immutable 槽位置零；这些槽位在部署时才会被写入。"""
+    out = bytearray(code)
+    for entries in (refs or {}).values():
+        for item in entries:
+            start = int(item.get("start", 0))
+            length = int(item.get("length", 0))
+            if length > 0 and 0 <= start <= len(out) - length:
+                out[start:start + length] = b"\0" * length
+    return _strip_cbor_metadata(bytes(out))
+
+
+class ContractArtifacts:
+    """本地 build 产物的根名字目录，用于核对链上 runtime 的真实来源。
+
+    名称不是前端编出来的：只有 runtime（忽略 immutable 槽位与 metadata）与
+    build 产物逐字节一致，或 DID 在 deployments-v4.json 中有部署记录，才算根合约。
+    """
+
+    def __init__(self, artifact_dir=ARTIFACT_DIR, deployments_file=DEPLOYMENTS_V4):
+        self.by_size = {}
+        self.by_name = {}
+        self.deployment_names = {}
+        self.available = os.path.isdir(artifact_dir)
+        if not self.available:
+            return
+        for filename in sorted(os.listdir(artifact_dir)):
+            if not filename.endswith(".json") or filename.startswith("deployments"):
+                continue
+            path = os.path.join(artifact_dir, filename)
+            try:
+                art = json.load(open(path, encoding="utf-8"))
+                runtime = bytes.fromhex(str(art["deployed"]).removeprefix("0x"))
+                refs = art.get("immutableReferences") or {}
+                entry = {
+                    "name": str(art.get("contractName") or ""),
+                    "source": str(art.get("source") or ""),
+                    "abi": art.get("abi") or [],
+                    "bytecode": str(art.get("bytecode") or ""),
+                    "deployed": runtime.hex(),
+                    "runtime_size": len(runtime),
+                    "refs": refs,
+                    "normalized": _normalized_runtime(runtime, refs),
+                    "path": path,
+                }
+            except Exception:
+                continue
+            if not entry["name"]:
+                continue
+            self.by_name[entry["name"]] = entry
+            self.by_size.setdefault(entry["runtime_size"], []).append(entry)
+        try:
+            records = json.load(open(deployments_file, encoding="utf-8"))
+            for key, value in records.items():
+                if key.endswith("Alias") or key in ("deployer", "deployer_alias"):
+                    continue
+                if isinstance(value, str) and value.startswith("did:trc:"):
+                    self.deployment_names[value] = key
+        except Exception:
+            pass
+
+    def match(self, code: bytes):
+        candidates = self.by_size.get(len(code), [])
+        for entry in candidates:
+            if _normalized_runtime(code, entry["refs"]) == entry["normalized"]:
+                return entry
+        return None
+
+    def source_text(self, source: str):
+        if not source:
+            return None
+        path = os.path.normpath(os.path.join(SOURCE_DIR, source))
+        if not path.startswith(os.path.normpath(SOURCE_DIR) + os.sep):
+            return None
+        try:
+            return open(path, "r", encoding="utf-8").read()
+        except OSError:
+            return None
+
+
+_ARTIFACTS = None
+
+
+def get_contract_artifacts():
+    global _ARTIFACTS
+    if _ARTIFACTS is None:
+        _ARTIFACTS = ContractArtifacts()
+    return _ARTIFACTS
+
+
 class ChainV4:
     def __init__(self, data_dir=None, auto_mine=True, seed_hex=None):
         self.data_dir = data_dir or os.environ.get("TRC_V4_DATA_DIR", HERE)
@@ -66,6 +170,7 @@ class ChainV4:
         self.blocks = []
         self.validators = []
         self.contracts = {}
+        self.contract_artifacts = get_contract_artifacts()
         self.params = dict(PARAMS)
         self.genesis_alloc = {}
 
@@ -427,6 +532,33 @@ class ChainV4:
         return did_trc.did_from_id32(
             self.contract_id32(did_trc.parse_did(deployer_did), nonce))
 
+    def _contract_meta(self, id32: bytes, rec: dict) -> dict:
+        """根名字只来自三处：手动登记、部署记录、build 产物逐字节核对。"""
+        did = did_trc.did_from_id32(id32)
+        code = bytes.fromhex(rec["code"])
+        art = self.contract_artifacts.match(code)
+        recorded = self.contract_artifacts.deployment_names.get(did)
+        name = str(rec.get("name") or recorded or (art["name"] if art else ""))
+        verified = bool(name)
+        if verified:
+            if rec.get("name"):
+                source_kind = "registered"
+            elif recorded:
+                source_kind = "deployment"
+            else:
+                source_kind = "artifact"
+        else:
+            source_kind = "unverified"
+        return {
+            "name": name,
+            "root_name": name,
+            "verified": verified,
+            "verified_by": source_kind,
+            "source": (art or {}).get("source", ""),
+            "artifact": (art or {}).get("name", ""),
+            "abi": (art or {}).get("abi", []),
+        }
+
     def contract_info(self, q: str) -> dict:
         try:
             id32 = did_trc.parse_did(q) if q.startswith("did:trc:") else bytes.fromhex(q)
@@ -439,24 +571,83 @@ class ChainV4:
         bal, nonce, code_hash = self.state.accounts.get(id32, (0, 0, v4.ZERO32))
         slots = {f"0x{s:064x}": f"0x{v:064x}"
                  for s, v in sorted(self.state.storage.get(id32, {}).items()) if v}
+        meta = self._contract_meta(id32, rec)
         return {"did": did_trc.did_from_id32(id32), "id32": id32.hex(),
                 "deployer": rec.get("deployer", ""), "created": rec.get("created", 0),
                 "code_size": len(code), "code": rec["code"],
                 "code_hash": code_hash.hex(), "balance": str(bal),
-                "nonce": nonce, "storage": slots}
+                "nonce": nonce, "storage": slots,
+                "name": meta["name"], "root_name": meta["root_name"],
+                "verified": meta["verified"], "verified_by": meta["verified_by"],
+                "source": meta["source"], "artifact": meta["artifact"]}
 
     def contracts_list(self) -> list:
         out = []
-        for id32hex, rec in sorted(self.contracts.items()):
+        for id32hex, rec in self.contracts.items():
             id32 = bytes.fromhex(id32hex)
             bal, _n, code_hash = self.state.accounts.get(id32, (0, 0, v4.ZERO32))
+            meta = self._contract_meta(id32, rec)
             out.append({"did": did_trc.did_from_id32(id32),
                         "deployer": rec.get("deployer", ""),
                         "created": rec.get("created", 0),
                         "code_size": len(rec["code"]) // 2,
                         "code_hash": code_hash.hex(),
-                        "balance": str(bal)})
+                        "balance": str(bal),
+                        "name": meta["name"], "root_name": meta["root_name"],
+                        "verified": meta["verified"], "verified_by": meta["verified_by"],
+                        "source": meta["source"], "artifact": meta["artifact"]})
+        # 根合约在前，未登记合约在后；组内按部署高度倒序，避免“壳”抢在真合约前面。
+        out.sort(key=lambda row: (0 if row["verified"] else 1, -int(row["created"])))
         return out
+
+    def contract_download(self, q: str, kind: str) -> dict:
+        """给前端下载按钮准备原始字节；不把套壳合约伪装成根合约。"""
+        try:
+            id32 = did_trc.parse_did(q) if q.startswith("did:trc:") else bytes.fromhex(q)
+        except ValueError:
+            return {"error": "invalidDid"}
+        rec = self.contracts.get(id32.hex())
+        if rec is None:
+            return {"error": "contract not found"}
+        meta = self._contract_meta(id32, rec)
+        name = meta["name"] or "unverified"
+        safe = "".join(ch for ch in name if ch.isalnum() or ch in "-_") or "contract"
+        suffix = did_trc.did_from_id32(id32)[-8:]
+        if kind == "code":
+            return {"bytes": bytes.fromhex(rec["code"]),
+                    "filename": f"{safe}-{suffix}.bin",
+                    "ctype": "application/octet-stream"}
+        if kind == "source":
+            source = meta["source"]
+            text = self.contract_artifacts.source_text(source)
+            if text is None:
+                return {"error": "source not found"}
+            return {"bytes": text.encode("utf-8"),
+                    "filename": os.path.basename(source) or f"{safe}.sol",
+                    "ctype": "text/plain"}
+        if kind == "artifact":
+            entry = self.contract_artifacts.match(bytes.fromhex(rec["code"]))
+            payload = {
+                "name": meta["name"],
+                "verified": meta["verified"],
+                "verified_by": meta["verified_by"],
+                "did": did_trc.did_from_id32(id32),
+                "id32": id32.hex(),
+                "deployer": rec.get("deployer", ""),
+                "created": rec.get("created", 0),
+                "code": rec["code"],
+                "code_hash": hashlib.sha256(bytes.fromhex(rec["code"])).hexdigest(),
+                "abi": meta["abi"],
+                "source": meta["source"],
+            }
+            if entry:
+                payload["bytecode"] = entry["bytecode"]
+                payload["deployed"] = entry["deployed"]
+                payload["immutableReferences"] = entry["refs"]
+            return {"bytes": json.dumps(payload, ensure_ascii=False, indent=2).encode("utf-8"),
+                    "filename": f"{safe}-{suffix}.json",
+                    "ctype": "application/json"}
+        return {"error": "unknown download kind"}
 
     def _tx_kind(self, tx: dict, from_id: bytes, to_id: bytes) -> str:
         deploy_did = did_trc.did_from_id32(self.contract_id32(from_id, tx["nonce"]))

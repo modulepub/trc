@@ -5,16 +5,20 @@
 
 ## 1. 合约清单
 
+GC 合约的**唯一源码副本**在文档工程：`D:\workspace\modulepub.github.io\docs\blockchain\gc\contracts`。
+本目录只保留编译/部署工具链，`compile.mjs` 默认从该目录读取源码（`GC_CONTRACT_SRC` 可覆盖），不再保留 `src/GC*.sol`。
+
 TRC 不提供代理升级（白皮书 §4.6），所以这一套全部**部署即定稿**，没有 ERC1967、没有 `ProxyAdmin`、没有 `initialize`。
 
-| 文件 | 合约 | 职责 |
+| 文件（文档工程） | 合约 | 职责 |
 |---|---|---|
-| `src/GCShare.sol` | `GCShare` | GC份额：TRC20，`name = "GC份额"`、`symbol = "GC"`、6 位、固定 2 亿枚，无增发；带 `snapshot` / `balanceOfAt` |
-| `src/GCUSDT.sol` | `GCUSDT` | 本地结算币（6 位）。生产直接换成链上 USDT 地址 |
-| `src/GCExchange.sol` | `GCExchange` | 唯一资金合约：库存、GC股本、GC分润、报价、公价买卖队列、质押、担保、四类投票 |
-| `src/GCProjectCatalog.sol` | `GCProjectCatalog` | 六语言项目目录，只登记「这笔质押选了哪个项目」 |
-| `src/GCDocument.sol` | `GCDocument` | 投票正文 hash 与事件，正文不进合约存储 |
-| `src/GCLedger.sol` | `GCLedger` | 创业成功后的积分，1 积分锚定 1 克黄金 |
+| `contracts/GCShare.sol` | `GCShare` | GC份额：TRC20，`name = "GC份额"`、`symbol = "GC"`、6 位、固定 2 亿枚，无增发；带 `snapshot` / `balanceOfAt` |
+| `contracts/GCExchange.sol` | `GCExchange` | 无结算币核心：库存、GC股本、报价、`activate`、`contribute` |
+
+> **GCUSDT 已删除**；旧全量 `GCExchange` 及其依赖的 `GCProjectCatalog/GCDocument/GCLedger` 不再保留、不再部署。
+> 充值激活走 `GCExchange.activate`：直接从 GC 总库存按当前单价转出 GC份额，
+> 同时按「转出数量 × 单价」冲入 `gcEquity`；单价增长策略 `_maybeRaiseQuote` 不变。
+> 详细规格与贡献点规则见 `docs/blockchain/gc/README.md`。
 
 ## 2. 改名口径
 
@@ -58,49 +62,34 @@ pnpm build          # = node compile.mjs
 
 | 合约 | runtime 字节 | 余量 |
 |---|---:|---:|
-| `GCExchange` | 23,372 | 1,204 |
-| `GCProjectCatalog` | 6,984 | 17,592 |
-| `GCLedger` | 2,873 | 21,703 |
-| `GCDocument` | 2,290 | 22,286 |
+| `GCExchange` | 1,673 | 22,903 |
 | `GCShare` | 2,183 | 22,393 |
-| `GCUSDT` | 1,874 | 22,702 |
 
-## 5. 部署
+## 5. 部署（TRC v4.4，无结算币）
 
-先起节点（另一个窗口）：
-
-```powershell
-python devnode/server.py          # http://127.0.0.1:8787
-```
-
-再部署（默认用 `devnode/genesis-key.json` 的创世钥；本地专用）：
+先起 v4.4 节点（另一个窗口）：
 
 ```powershell
-python contracts/deploy.py
-# 指定节点 / 私钥 / 输出
-python contracts/deploy.py --node http://127.0.0.1:8787 --key devnode/genesis-key.json --out contracts/build/deployments.json
+python devnode/server_v4.py      # http://127.0.0.1:8790
 ```
 
-顺序：`GC份额 → 结算币 → 兑换 → 目录 → 投票文档 → 积分 → 全额转入兑换合约 → 绑定结算币`，最后打印并校验对账项（库存、GC份额余额、quote、结算币 exchange、proxy、GC股本/GC分润为 0）。
-
-RPC 冒烟（普通用户钱包自己签名兑入）：
+再部署：
 
 ```powershell
-python contracts/smoke_rpc.py
+python contracts/deploy_v4.py --node http://127.0.0.1:8790 --key devnode/genesis-v4-key.json --out contracts/build/deployments-v4.json
 ```
+
+顺序：`GC份额 → 兑换 → 全额转入兑换合约`，最后用 `/eth` 校验库存、GC份额余额、quote、GC股本/GC分润为 0。
+**不部署 GCUSDT，不铸币、不授权、不转账任何第三方币。**
+激活由平台创始 DID 调 `GCExchange.activate(to, gcAmount)`，按当前单价从库存转出并冲入股本。
+
+源码唯一位置：`D:\workspace\modulepub.github.io\docs\blockchain\gc\contracts`。
 
 ## 6. 自检
 
-```powershell
-python devnode/test_evm.py       # EVM 指令集：部署、存储、调用、回滚、value 回滚、地址派生（14 项）
-python contracts/test_gc.py      # 四期业务自检（54 项，各期独立链）
-python contracts/test_gc.py p1   # 只跑某一期：p1 / p2 / p3 / p4
-```
-
-- **p1** 资产与分润：兑入、兑出、公价队列、部分兑付、手续费地板、质押、contribute 1/3 + 2/3、领取、账本恒等式。
-- **p2** 担保与借用投票：一年质押准入、担保价、系数 2、借用投票通过/否决。
-- **p3** 破产清算：满一年公价卖单、非质押人不能发起、担保价并入 GC股本、解除担保身份。
-- **p4** 创业成功、终止服务公司、积分：GC股本 ≥ 2 亿、按冻结持有量赠送、清退并退担保价、积分折算与转账、proxy 清空。
+- v4.4 部署后用 `/eth` 对账：`inventory`、GCShare 在兑换合约的余额、`quote`、`gcEquity/gcProfit`。
+- 平台激活：创始 DID 调 `GCExchange.activate(to, gcAmount)`，校验库存减少、股本增加、用户 GC 余额增加。
+- 旧 v1 的 `deploy.py` / `smoke_rpc.py` / `test_gc.py` 已删除；它们依赖 GCUSDT 与旧全量合约，不再适用。
 
 ## 7. TRC EVM 扩展
 
@@ -124,10 +113,9 @@ gas（本实现的唯一来源）：每指令 1；内存 3/32 字节；`SSTORE`/
 ## 8. 已知边界
 
 - **时间戳还没进区块头**：单节点用「墙钟 + 偏移」没问题；上多节点前必须把 timestamp 写进 header，否则各节点算出的 `state_root` 会不同。
-- 合约交易不能附带原生 TRC（`amount` 必须 0）。GC 合约本身不需要原生转账，USDT 走 `GCUSDT` 的账本。
-- `GCExchange` 的循环接口（`votingStake`、`contribute`、`_fillPublicOrders`）随仓位数线性增长；生产要限制单地址仓位数或加索引。
-- `GCUSDT.transfer` 到兑换合约会回调 `onUsdtReceived`（按公价换 GC份额）；`transferFrom` 不回调，避免捐赠/挂单被误当成兑入。
-- 本地结算 `settleNative` 只改账本、不真的转 USDT，因此对账恒等式要排除这笔「已领取完成的特殊借出」。
+- 合约交易不能附带原生 TRC（`amount` 必须 0）。新业务激活走 `activate`，不转账任何第三方币。
+- 新 `GCExchange` 只有 `activate` 与 `contribute` 两个写入口，均仅 `proxy` 可调；没有 USDT、GCUSDT、买卖、质押、分润等旧函数。
+- 旧全量合约/GCUSDT 已从源码删除；旧链上地址仍可能存在，但不在配置与业务路径里。
 
 ## 9. 安全
 

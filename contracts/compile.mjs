@@ -6,7 +6,9 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
-const SRC = path.join(HERE, "src");
+// GC 合约的唯一源码目录在文档工程；部署工程只读这一份，避免多副本漂移。
+const SRC = process.env.GC_CONTRACT_SRC
+  || path.resolve(HERE, "../../modulepub.github.io/docs/blockchain/gc/contracts");
 const OUT = path.join(HERE, "build");
 const MAX_CODE = 24576;
 
@@ -22,7 +24,14 @@ const input = {
     viaIR: true,
     evmVersion: "paris",
     outputSelection: {
-      "*": { "*": ["abi", "evm.bytecode.object", "evm.deployedBytecode.object"] },
+      "*": {
+        "*": [
+          "abi",
+          "evm.bytecode.object",
+          "evm.deployedBytecode.object",
+          "evm.deployedBytecode.immutableReferences",
+        ],
+      },
     },
   },
 };
@@ -58,6 +67,9 @@ for (const [file, contracts] of Object.entries(out.contracts || {})) {
       bytecode: init,
       deployed: runtime,
       runtimeSize,
+      // 构造期写入的 immutable 槽位；浏览器按这些位置核对链上 runtime，
+      // 避免把“同长度但不同代码”的合约套上别人的名字。
+      immutableReferences: c.evm.deployedBytecode.immutableReferences || {},
     };
     fs.writeFileSync(path.join(OUT, name + ".json"), JSON.stringify(artifact, null, 2));
     rows.push([name, init.length / 2 - 1, runtimeSize]);

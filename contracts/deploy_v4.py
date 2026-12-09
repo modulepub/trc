@@ -122,51 +122,21 @@ def main():
         print(f"  call {sig:32s} gas {res['block']['gas_used']}")
         return res
 
-    print("\n[1/6] GCShare")
-    if args.existing:
-        existing = json.load(open(args.existing, encoding="utf-8"))
-        gc = existing["GCShare"]
-        gc_a = bytes.fromhex(existing["GCShareAlias"])
-        usdt = existing["GCUSDT"]
-        usdt_a = bytes.fromhex(existing["GCUSDTAlias"])
-        ex = existing["GCExchange"]
-        ex_a = bytes.fromhex(existing["GCExchangeAlias"])
-        cat = existing["GCProjectCatalog"]
-        cat_a = bytes.fromhex(existing["GCProjectCatalogAlias"])
-        doc = existing["GCDocument"]
-        doc_a = bytes.fromhex(existing["GCDocumentAlias"])
-        led = existing["GCLedger"]
-        led_a = bytes.fromhex(existing["GCLedgerAlias"])
-        print("  复用", args.existing)
-    else:
-        gc, gc_a = deploy("GCShare", ["uint256"], [TOTAL], 1_000_000)
-        print("[2/6] GCUSDT")
-        usdt, usdt_a = deploy("GCUSDT", gas=1_000_000)
-        print("[3/6] GCExchange")
-        ex, ex_a = deploy("GCExchange", ["address", "address", "address"],
-                          [gc_a, usdt_a, deployer_alias], 5_000_000)
-        print("[4/6] GCProjectCatalog")
-        cat, cat_a = deploy("GCProjectCatalog",
-                            ["address", "address", "address", "string", "string"],
-                            [ex_a, deployer_alias, gc_a, "GC 服务公司", "GC 担保公司"], 3_000_000)
-        print("[5/6] GCDocument")
-        doc, doc_a = deploy("GCDocument", ["address"], [ex_a], 1_000_000)
-        print("[6/6] GCLedger")
-        led, led_a = deploy("GCLedger", ["address", "address"], [ex_a, gc_a], 1_000_000)
+    print("\n[1/2] GCShare")
+    gc, gc_a = deploy("GCShare", ["uint256"], [TOTAL], 1_000_000)
+    print("[2/2] GCExchange（无任何结算币）")
+    ex, ex_a = deploy("GCExchange", ["address", "address"],
+                      [gc_a, deployer_alias], 2_000_000)
 
-    print("\n授权/转账（别名）")
+    print("\nGC 总量转入兑换合约（别名）")
     call(gc, "transfer(address,uint256)", ["address", "uint256"], [ex_a, TOTAL], 1_000_000)
-    call(usdt, "setExchange(address)", ["address"], [ex_a], 200_000)
 
     out = {
         "chain_id": v4.CHAIN_ID, "version": v4.VERSION,
         "deployer": did, "deployer_alias": deployer_alias.hex(),
         "GCShare": gc, "GCShareAlias": gc_a.hex(),
-        "GCUSDT": usdt, "GCUSDTAlias": usdt_a.hex(),
         "GCExchange": ex, "GCExchangeAlias": ex_a.hex(),
-        "GCProjectCatalog": cat, "GCProjectCatalogAlias": cat_a.hex(),
-        "GCDocument": doc, "GCDocumentAlias": doc_a.hex(),
-        "GCLedger": led, "GCLedgerAlias": led_a.hex(),
+        "settlement_coin": "none",
         "total_supply": str(TOTAL),
     }
     os.makedirs(os.path.dirname(args.out), exist_ok=True)

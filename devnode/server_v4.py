@@ -3,10 +3,14 @@
     python devnode/server_v4.py            # 默认 127.0.0.1:8790
     POST /rpc                              # 与 v1 同一套方法名，账户换成 DID
     GET  /did/{did}                        # did-trc-method.md §3 的解析接口
+    GET  /contract/{did}/code              # runtime 字节码下载
+    GET  /contract/{did}/source            # Solidity 源码下载（build 产物能核对时）
+    GET  /contract/{did}/artifact          # ABI / bytecode / immutableReferences
     GET  /health
 
-链状态落在 devnode/chain-v4.json，验证者种子落在 devnode/genesis-v4-key.json，
-两者都在 .gitignore 里，不入库。
+节点不再自带 HTML 浏览页；浏览器前端在 uniapp-trc/。链状态落在
+devnode/chain-v4.json，验证者种子落在 devnode/genesis-v4-key.json，两者都在
+.gitignore 里，不入库。
 """
 
 import argparse
@@ -15,7 +19,7 @@ import os
 import sys
 import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-from urllib.parse import unquote
+from urllib.parse import quote, unquote
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -23,7 +27,6 @@ sys.path.insert(0, HERE)
 import chain_v4
 
 LOCK = threading.Lock()
-UI_FILE = os.path.join(HERE, "ui_v4.html")
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -59,11 +62,28 @@ class Handler(BaseHTTPRequestHandler):
             return self._send(200, json.dumps(res, ensure_ascii=False),
                               "application/did+ld+json")
         if path == "/":
-            try:
-                raw = open(UI_FILE, "rb").read()
-            except FileNotFoundError:
-                return self._send(404, json.dumps({"error": "ui not found"}))
-            return self._send(200, raw, "text/html")
+            return self._send(404, json.dumps({
+                "error": "ui removed",
+                "frontend": "uniapp-trc",
+                "rpc": "/rpc",
+            }, ensure_ascii=False))
+        if path.startswith("/contract/"):
+            rest = unquote(path[len("/contract/"):])
+            parts = rest.rsplit("/", 1)
+            if len(parts) == 2 and parts[1] in ("code", "source", "artifact"):
+                with LOCK:
+                    res = self.chain.contract_download(parts[0], parts[1])
+                if "error" in res:
+                    return self._send(404, json.dumps({"error": res["error"]}))
+                filename = res["filename"]
+                ascii_name = "".join(ch if ord(ch) < 128 and ch not in '"\\' else "_"
+                                     for ch in filename)
+                return self._send(200, res["bytes"], res["ctype"], {
+                    "Content-Disposition":
+                        f'attachment; filename="{ascii_name}"; '
+                        f"filename*=UTF-8''{quote(filename)}",
+                    "Cache-Control": "no-store",
+                })
         if path == "/status":
             with LOCK:
                 return self._send(200, json.dumps(self.chain.status(), ensure_ascii=False))
