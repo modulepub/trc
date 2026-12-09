@@ -1,0 +1,167 @@
+"""v4.4 devnode 自检：DID 账户、首用公钥、出块、RPC 与 DID 解析。"""
+import json
+import os
+import sys
+import tempfile
+import threading
+import urllib.error
+import urllib.request
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.dirname(HERE)
+sys.path.insert(0, os.path.join(ROOT, "refimpl"))
+sys.path.insert(0, HERE)
+
+import did_trc
+import ml_dsa
+import trc_v4 as v4
+import chain_v4
+import server_v4
+
+S = 10 ** 18
+CTX = b"TRC-v1"
+ok = bad = 0
+
+
+def check(name, got, want):
+    global ok, bad
+    if got == want:
+        ok += 1
+        print(f"  PASS  {name}")
+    else:
+        bad += 1
+        print(f"  FAIL  {name}\n        got  {got}\n        want {want}")
+
+
+def wallet(byte: int):
+    pk, sk = ml_dsa.keygen(bytes([byte]) * 32)
+    return pk, sk, did_trc.did_of(pk)
+
+
+def sign_digest(sk, digest_hex):
+    return ml_dsa.sign(sk, bytes.fromhex(digest_hex), CTX).hex()
+
+
+def rpc(port, method, params=None):
+    body = json.dumps({"method": method, "params": params or {}}).encode()
+    req = urllib.request.Request(f"http://127.0.0.1:{port}/rpc", data=body,
+                                 headers={"Content-Type": "application/json"})
+    with urllib.request.urlopen(req, timeout=10) as r:
+        return json.loads(r.read())
+
+
+def http_get(port, path):
+    try:
+        with urllib.request.urlopen(f"http://127.0.0.1:{port}{path}", timeout=10) as r:
+            return r.status, r.read()
+    except urllib.error.HTTPError as e:
+        return e.code, e.read()
+
+
+tmp = tempfile.mkdtemp(prefix="trc-v4-")
+seed_hex = "11" * 32
+chain = chain_v4.ChainV4(data_dir=tmp, auto_mine=True, seed_hex=seed_hex)
+
+print("== V10 创世 ==")
+st = chain.status()
+check("V10 版本", st["version"], 2)
+check("V10 链号", st["chain_id"], 7001)
+check("V10 初始高度", st["height"], 0)
+check("V10 验证者 DID 由公钥导出", st["validator_did"], did_trc.did_of(bytes.fromhex(st["validator_pubkey"])))
+check("V10 创世余额", chain.account(chain.did)["balance"], str(chain_v4.GENESIS_BALANCE))
+check("V10 创世块无交易", chain.blocks[0]["txs"], [])
+
+pk_a, sk_a, did_a = wallet(0xA1)
+pk_b, sk_b, did_b = wallet(0xB2)
+
+print("== V11 打币与转账 ==")
+prep = chain.prepare(chain.did, did_a, 100 * S)
+check("V11 prepare 返回摘要", len(prep["digest"]), 64)
+sig = sign_digest(chain.sk, prep["digest"])
+res = chain.submit(prep["tx"], sig, "")
+check("V11 打币入块", (res["ok"], res["block"]["height"]), (True, 1))
+check("V11 到账", chain.account(did_a)["balance"], str(100 * S))
+check("V11 手续费扣自验证者",
+      chain.account(chain.did)["balance"],
+      str(chain_v4.GENESIS_BALANCE - 100 * S))
+check("V11 出块 gas", chain.find_block("1")["header"]["gas_used"], v4.GAS_TRANSFER)
+check("V11 打币不写 0x09", chain.account(did_a)["pubkey"], "")
+
+prep = chain.prepare(did_a, did_b, 10 * S)
+sig = sign_digest(sk_a, prep["digest"])
+res = chain.submit(prep["tx"], sig, pk_a.hex())
+check("V11 首用转账入块", (res["ok"], res["block"]["height"]), (True, 2))
+check("V11 A 余额", chain.account(did_a)["balance"],
+      str(90 * S - int(chain_v4.FEE)))
+check("V11 B 余额", chain.account(did_b)["balance"], str(10 * S))
+check("V11 写入 0x09 公钥叶", chain.account(did_a)["pubkey"], pk_a.hex())
+
+prep = chain.prepare(did_a, did_b, 0)
+sig = sign_digest(sk_a, prep["digest"])
+res = chain.submit(prep["tx"], sig, "")
+check("V11 次笔省略公钥", res["ok"], True)
+check("V11 高度继续增长", chain.height, 3)
+
+print("== V12 拒绝路径 ==")
+check("V12 重放（nonce 已用）", chain.submit(prep["tx"], sig, "")["error"], "bad_nonce")
+prep2 = chain.prepare(did_a, did_b, 0)
+sig2 = sign_digest(sk_a, prep2["digest"])
+check("V12 公钥与 DID 不符", chain.submit(prep2["tx"], sig2, pk_b.hex())["error"],
+      "pubkey_conflict")
+tampered = dict(prep2["tx"], amount=5 * S)
+check("V12 改金额签名失效", chain.submit(tampered, sig2, "")["error"], "bad_signature")
+check("V12 非法 DID", chain.account("did:trc:zzz")["error"], "invalidDid")
+
+print("== V13 查询与解析 ==")
+doc = chain.did_document(did_a)
+check("V13 DID 文档 id", doc["didDocument"]["id"], did_a)
+check("V13 公钥算法", doc["didDocument"]["verificationMethod"][0]["publicKeyJwk"]["alg"], "ML-DSA-65")
+check("V13 未上链 DID notFound",
+      chain.did_document("did:trc:zQmUiNo62q6WwfsCNYJgr3pM89h8KyXMDFfBVwajoFbqnJv")
+      ["didResolutionMetadata"]["error"], "notFound")
+txs = chain.txs_list(10)
+check("V13 交易列表非空", len(txs) >= 3, True)
+first = chain.find_tx(txs[-1]["txid"])
+check("V13 按 txid 查交易", first["height"], txs[-1]["height"])
+check("V13 按高度查块", chain.find_block("1")["header"]["height"], 1)
+
+print("== V14 重启可复现 ==")
+chain2 = chain_v4.ChainV4(data_dir=tmp, auto_mine=True, seed_hex=seed_hex)
+check("V14 高度一致", chain2.height, chain.height)
+check("V14 状态根一致", chain2.head["header"]["state_root"], chain.head["header"]["state_root"])
+check("V14 DID 一致", chain2.did, chain.did)
+
+print("== V15 HTTP / RPC / DID ==")
+srv = server_v4.make_server(chain2, "127.0.0.1", 0)
+port = srv.server_address[1]
+threading.Thread(target=srv.serve_forever, daemon=True).start()
+
+code, body = http_get(port, "/health")
+health = json.loads(body)
+check("V15 /health", (code, health["ok"], health["version"], health["height"]),
+      (200, True, 2, chain.height))
+
+check("V15 /rpc status", rpc(port, "status")["version"], 2)
+check("V15 /rpc account", rpc(port, "account", {"q": did_a})["balance"],
+      chain.account(did_a)["balance"])
+
+code, body = http_get(port, "/did/" + did_a)
+check("V15 /did 状态码", code, 200)
+check("V15 /did 文档", json.loads(body)["didDocument"]["id"], did_a)
+code, body = http_get(port, "/did/did:trc:zQmUiNo62q6WwfsCNYJgr3pM89h8KyXMDFfBVwajoFbqnJv")
+check("V15 /did 未上链 notFound", json.loads(body)["didResolutionMetadata"]["error"], "notFound")
+check("V15 未知路径 404", http_get(port, "/nope")[0], 404)
+
+pk_c, sk_c, did_c = wallet(0xC3)
+prep = rpc(port, "prepare", {"from": chain2.did, "to": did_c, "amount": 7 * S})
+sig = sign_digest(chain2.sk, prep["digest"])
+res = rpc(port, "submit", {"tx": prep["tx"], "sig": sig, "from_pubkey": ""})
+check("V15 RPC 打币", res["ok"], True)
+check("V15 打币后余额", rpc(port, "account", {"q": did_c})["balance"], str(7 * S))
+check("V15 RPC 未知方法", rpc(port, "nope")["error"], "unknown method: nope")
+
+srv.shutdown()
+srv.server_close()
+
+print(f"\n合计 PASS {ok} / FAIL {bad}")
+sys.exit(0 if bad == 0 else 1)

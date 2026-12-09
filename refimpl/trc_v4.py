@@ -87,6 +87,9 @@ def _did_bytes(did: str) -> bytes:
 # ---------------------------------------------------------------- 交易
 
 def canon_tx(tx: dict) -> bytes:
+    data = tx.get("data", b"")
+    if isinstance(data, str):
+        data = bytes.fromhex(data) if data else b""
     return b"".join([
         u8(tx.get("version", VERSION)),
         u32(tx.get("chain_id", CHAIN_ID)),
@@ -96,7 +99,7 @@ def canon_tx(tx: dict) -> bytes:
         u128(tx["amount"]),
         u64(tx["gas_limit"]),
         u64(tx["gas_price"]),
-        var_u32(tx.get("data", b"")),
+        var_u32(data),
     ])
 
 
@@ -198,6 +201,42 @@ def empty_root(depth: int = 256) -> bytes:
     for _ in range(depth):
         h = hashlib.sha256(b"\x01" + h + h).digest()
     return h
+
+
+EMPTY_ROOT = empty_root()
+
+STATUS_ACTIVE = 1
+
+
+def registry_key(slot: int) -> bytes:
+    """0x05 身份表：键 = slot u32。"""
+    return leaf_key(TAG_REGISTRY, u32(slot))
+
+
+def registry_value(pubkey: bytes, stake: int, status: int = STATUS_ACTIVE,
+                   admitted_at: int = 0, strikes: int = 0,
+                   resume_height: int = 0, probation_until: int = 0) -> bytes:
+    """0x05 值：pubkey_len u16 ‖ pubkey ‖ stake u128 ‖ status u8 ‖
+    admitted_at u64 ‖ strikes u16 ‖ resume_height u64 ‖ probation_until u64。"""
+    if len(pubkey) != MAX_PUBKEY_LEN:
+        raise ValueError("公钥必须是 1952 字节（ML-DSA-65）")
+    return (u16(len(pubkey)) + pubkey + u128(stake) + u8(status) + u64(admitted_at)
+            + u16(strikes) + u64(resume_height) + u64(probation_until))
+
+
+def tx_root(txids) -> bytes:
+    """交易树：2 的幂补零，内部节点 = SHA256(0x02 ‖ left ‖ right)，空集根全零。"""
+    tids = list(txids)
+    if not tids:
+        return ZERO32
+    size = 1
+    while size < len(tids):
+        size <<= 1
+    layer = tids + [ZERO32] * (size - len(tids))
+    while len(layer) > 1:
+        layer = [hashlib.sha256(b"\x02" + layer[i] + layer[i + 1]).digest()
+                 for i in range(0, len(layer), 2)]
+    return layer[0]
 
 
 def empty_node_hash(left: bytes, right: bytes) -> bytes:

@@ -65,7 +65,7 @@ v4.4 是硬分叉：账户标识从 20 字节地址改成 `id32`/`did:trc`，签
 
 字段宽度沿用 v1 冻结表（`TRC-M0-规格` §2.2）：`chain_id u32`、`nonce u64`、`amount u128`、`gas_limit u64`、`gas_price u64`、`data u32`；v4.4 只把地址换成带 u16 长度前缀的 DID。纯 Python 的 ML-DSA 只用于参考与自检（验签约 8 ms），生产节点应换 C 实现（OpenSSL 4.x，43 µs）。
 
-还没做：`devnode` 的 `version = 2` 链（创世、出块、RPC、DID 解析接口）与旧链迁移桥。
+还没做：旧链迁移桥（§8.8 的 secp256k1 迁移声明）、多节点抽签与网络层、把 DID 接进浏览器前端。
 
 ## 本地节点
 
@@ -90,6 +90,25 @@ RPC 是 JSON：`POST /rpc`，`{"method":"status"|"blocks"|"block"|"tx"|"txs"|"ac
 Rust 版节点（`node/`）尚未入库；当前只有 Python devnode。
 
 本目录只放区块链源码。前端不放在这里。
+
+## v4.4 节点（version = 2，端口 8790）
+
+    devnode/chain_v4.py       v4.4 单节点链：创世、DID 交易、出块、状态根
+    devnode/server_v4.py      HTTP：/health、POST /rpc、GET /did/{did}
+    devnode/fund_v4.py        用验证者种子给 DID 打币；--new-wallet 生成钱包
+    devnode/test_v4_node.py   节点自检，41 项
+
+```powershell
+python devnode/server_v4.py                 # 127.0.0.1:8790，首次生成 genesis-v4-key.json
+python devnode/fund_v4.py --new-wallet      # 输出 seed / 公钥 / DID
+python devnode/fund_v4.py <did> 100         # 给 DID 打 100 TRC（自动出块）
+python devnode/test_v4_node.py              # 期望 41 PASS
+```
+
+- RPC：`status`、`blocks`、`block`、`tx`、`txs`、`account`、`did`、`prepare`、`submit`、`mine`；`account` 的 `q` 收 DID 或 id32。
+- `GET /did/{did}` 返回 `application/did+ld+json`；公钥只在首笔交易后写入 0x09 叶，之前解析为 `notFound`。
+- 节点以 slot 0 背书者身份给交易补 `guardian_sig`，手续费记给出块验证者；空 mempool 不出块。
+- 状态落 `devnode/chain-v4.json`，验证者种子落 `devnode/genesis-v4-key.json`，两者都在 `.gitignore` 里。
 
 ## 合约层（GC 模式）
 
@@ -126,7 +145,7 @@ python contracts/test_gc.py       # 四期业务自检（54 项）
 ## 当前进度
 
 - M0：编码与状态树冻结，向量已定，参考实现与三套自检可复现（22 / 20 / 8+10）。
-- v4.4：签名改 ML-DSA-65，账户标识改 `did:trc`（DID）；新增 §3.9 示例、§8.8 迁移、§10.1 优化；网络层规范保留在 §4.13 / §E2.4。参考层已实现并自检（`refimpl/test_v4.py` 51 项全绿，ML-DSA-65 逐字节对上 `pq_vectors.json`）；devnode 的 v2 链与迁移桥未写。
+- v4.4：签名改 ML-DSA-65，账户标识改 `did:trc`（DID）；新增 §3.9 示例、§8.8 迁移、§10.1 优化；网络层规范保留在 §4.13 / §E2.4。参考层与单节点已实现（`test_v4.py` 51 项、`test_v4_node.py` 41 项全绿，ML-DSA-65 逐字节对上 `pq_vectors.json`）；迁移桥未写。
 - M1-lite：单节点可跑（创世、转账、出块、RPC）；抽签仍按 N=1 退化；网络层实现未开始。
 - M4-lite：合约层落地。devnode EVM 补上跨合约调用、合约账户余额、区块时间与回滚；GC 合约（GC份额 / GC股本 / GC分润）编译、部署、对账、四期自检与 RPC 冒烟全绿。
 - 未做：多节点抽签、网络层实现、把区块时间写进区块头、证明确认界面。
