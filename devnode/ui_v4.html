@@ -390,8 +390,9 @@ async function renderContracts() {
       <tbody>${rows}</tbody></table></div>
     <div class="note" style="margin-top:12px">
       受限 EVM（§4.11）：合约 DID = <span class="mono">SHA-256("TRC:CONTRACT:" ‖ 部署者 id32 ‖ nonce)</span>；
-      20 字节地址只作 EVM 别名；ecrecover 禁用、CREATE 暂不支持、部署即定稿。
-      调用同样走 DID 交易与背书，手续费 = gas_used × 系数。</div>`);
+      20 字节地址只作 EVM 别名；支持 CREATE/CREATE2、TLOAD/TSTORE、MCOPY 与
+      预编译 0x01–0x05、0x09、0x100（PQVERIFY）；ecrecover 按 §3.9 禁用，部署即定稿。
+      调用走 DID 交易与背书，手续费 = gas_used × 系数。</div>`);
 }
 
 async function renderContract(q) {

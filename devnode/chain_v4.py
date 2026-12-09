@@ -470,23 +470,61 @@ class ChainV4:
         m = {}
         for id32 in self.state.accounts:
             m[self.evm_alias(did_trc.did_from_id32(id32))] = id32
-        for id32hex in self.contracts:
+        for id32hex, rec in self.contracts.items():
             id32 = bytes.fromhex(id32hex)
-            m[self.evm_alias(did_trc.did_from_id32(id32))] = id32
+            alias = (bytes.fromhex(rec["alias"]) if rec.get("alias")
+                     else self.evm_alias(did_trc.did_from_id32(id32)))
+            m[alias] = id32
         return m
 
-    def _commit_host(self, host, amap):
+    def _pqverify(self, id32: bytes, digest: bytes, sig: bytes, pub: bytes) -> bool:
+        if not pub:
+            item = self.state.keys.get(id32)
+            if item is None:
+                return False
+            pub = item[0]
+        else:
+            try:
+                if did_trc.id32_of(pub) != id32:
+                    return False
+            except ValueError:
+                return False
+        try:
+            return ml_dsa.verify(pub, digest, sig, CTX)
+        except Exception:
+            return False
+
+    def _contract_alias(self, id32: bytes, rec: dict) -> bytes:
+        if rec.get("alias"):
+            return bytes.fromhex(rec["alias"])
+        return self.evm_alias(did_trc.did_from_id32(id32))
+
+    def _commit_host(self, host, amap, height: int):
+        # EVM 内 CREATE/CREATE2 产生的新账户：链上给一个确定性 id32，并记住别名
+        for alias, code in list(host.codes.items()):
+            if not code or alias in amap:
+                continue
+            id32 = hashlib.sha256(b"TRC:CREATE:" + alias).digest()
+            amap[alias] = id32
+            self.contracts[id32.hex()] = {"code": code.hex(), "alias": alias.hex(),
+                                          "created": height, "deployer": ""}
         for alias, (bal, nonce) in host.accounts.items():
             id32 = amap.get(alias)
             if id32 is None:
                 continue
-            _b, _n, code_hash = self.state.accounts.get(id32, (0, 0, v4.ZERO32))
+            code_hash = hashlib.sha256(host.codes[alias]).digest() if alias in host.codes else v4.ZERO32
             self.state.accounts[id32] = (bal, nonce, code_hash)
-        touched = set(self.state.storage)
-        touched.update(bytes.fromhex(h) for h in self.contracts)
-        for id32 in touched:
-            alias = self.evm_alias(did_trc.did_from_id32(id32))
-            self.state.storage[id32] = dict(host.storage.get(alias, {}))
+        # 存储与自毁：以 host 里的别名视图为准
+        for id32hex, rec in list(self.contracts.items()):
+            id32 = bytes.fromhex(id32hex)
+            alias = self._contract_alias(id32, rec)
+            if alias in host.codes:
+                self.state.storage[id32] = dict(host.storage.get(alias, {}))
+            else:                                  # SELFDESTRUCT：代码已消失
+                self.contracts.pop(id32hex, None)
+                self.state.storage.pop(id32, None)
+                bal, nonce, _c = self.state.accounts.get(id32, (0, 0, v4.ZERO32))
+                self.state.accounts[id32] = (bal, nonce, v4.ZERO32)
 
     def _run_contract(self, tx, from_id, to_id, data, kind, height):
         amap = self._alias_map()
@@ -509,7 +547,7 @@ class ChainV4:
                     chain_id=CHAIN_ID, timestamp=height, number=height,
                     coinbase=self.evm_alias(self.did), gas_limit=tx["gas_limit"],
                     gas_price=v4.COEFFICIENT, origin=from_alias,
-                    blockhash=self._evm_blockhash)
+                    blockhash=self._evm_blockhash, pqverify=self._pqverify)
         snap = host.snapshot()
         if kind == "deploy":
             r = EVM(data, b"", address=to_alias, caller=from_alias,
@@ -519,8 +557,9 @@ class ChainV4:
                 host.revert(snap)
                 return False, gas, r.get("output", b""), r.get("error") or "code too large"
             code = r["output"]
-            self._commit_host(host, amap)
+            self._commit_host(host, amap, height)
             self.contracts[to_id.hex()] = {"code": code.hex(), "created": height,
+                                           "alias": to_alias.hex(),
                                            "deployer": tx["from_did"]}
             bal, _n, _c = self.state.accounts.get(to_id, (0, 0, v4.ZERO32))
             self.state.accounts[to_id] = (bal, 1, hashlib.sha256(code).digest())
@@ -532,7 +571,7 @@ class ChainV4:
         if not r["ok"]:
             host.revert(snap)
             return False, gas, r.get("output", b""), r.get("error") or "revert"
-        self._commit_host(host, amap)
+        self._commit_host(host, amap, height)
         return True, gas, r.get("output", b""), ""
 
     def _evm_blockhash(self, n):

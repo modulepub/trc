@@ -119,6 +119,86 @@ def main():
     r = EVM(None, b"", address=b, caller=dep2, host=h2).run()
     check("failed CALL reverts value", r["ok"] and h2.balance(b) == 10 and h2.balance(a) == 0)
 
+    # --- 预编译与新增指令 ---
+    import hashlib as _hash
+
+    def precompile_runner(addr_int, out_size):
+        code = b"\x36\x60\x00\x60\x00\x37"               # CALLDATACOPY(0, 0, size)
+        code += bytes([0x60, out_size, 0x60, 0x00])      # outSize, outOff
+        code += b"\x36"                                  # inSize
+        code += bytes([0x60, 0x00])                      # inOff
+        code += bytes([0x73]) + addr_int.to_bytes(20, "big")
+        code += b"\x5a\xfa\x50"                          # GAS, STATICCALL, POP
+        code += bytes([0x60, out_size, 0x60, 0x00, 0xf3])
+        return code
+
+    def run_pre(addr_int, data, out_size=32):
+        h, dep = new_host()
+        return EVM(precompile_runner(addr_int, out_size), data,
+                   address=bytes.fromhex("99" * 20), caller=dep, host=h).run()
+
+    r = run_pre(0x02, b"abc")
+    check("precompile sha256", r["ok"] and r["output"] == _hash.sha256(b"abc").digest())
+
+    r = run_pre(0x03, b"abc")
+    check("precompile ripemd160",
+          r["ok"] and r["output"] == b"\0" * 12 + _hash.new("ripemd160", b"abc").digest())
+
+    r = run_pre(0x04, bytes(range(32)))
+    check("precompile identity", r["ok"] and r["output"] == bytes(range(32)))
+
+    modexp_in = (1).to_bytes(32, "big") * 3 + bytes([3, 2, 5])
+    r = run_pre(0x05, modexp_in)
+    check("precompile modexp", r["ok"] and r["output"][:1] == b"\x04"
+          and len(r["output"]) == 32)
+
+    r = run_pre(0x01, b"\x00" * 128)
+    check("ecrecover disabled -> 0", r["ok"] and r["output"] == bytes(32))
+
+    b2_h = bytes.fromhex("48c9bdf267e6096a3ba7ca8485ae67bb2bf894fe72f36e3cf1361d5f3af54fa5"
+                         "d182e6ad7f520e511f6c3e2b8c68059b6bbd41fbabd9831f79217e1319cde05b")
+    b2_in = ((12).to_bytes(4, "big") + b2_h + b"abc" + b"\0" * 125
+             + (3).to_bytes(8, "little") + b"\0" * 8 + b"\x01")
+    r = run_pre(0x09, b2_in, out_size=64)
+    expect_b2 = bytes.fromhex(
+        "ba80a53f981c4d0d6a2797b69f12f6e94c212f14685ac4b74b12bb6fdbffa2d1"
+        "7d87c5392aab792dc252d5de4533cc9518d38aa8dbf1925ab92386edd4009923")
+    check("precompile blake2f", r["ok"] and r["output"] == expect_b2)
+
+    # TSTORE / TLOAD
+    h, dep = new_host()
+    code = bytes.fromhex("602a60015d60015c60005260206000f3")
+    r = EVM(code, b"", address=bytes.fromhex("aa" * 20), caller=dep, host=h).run()
+    check("tstore/tload", r["ok"] and int.from_bytes(r["output"], "big") == 42)
+
+    # MCOPY
+    h, dep = new_host()
+    code = bytes.fromhex("602a6000526020600060405e60206040f3")
+    r = EVM(code, b"", address=bytes.fromhex("bb" * 20), caller=dep, host=h).run()
+    check("mcopy", r["ok"] and int.from_bytes(r["output"], "big") == 42)
+
+    # BLOBHASH
+    h, dep = new_host()
+    code = bytes.fromhex("60004960005260206000f3")
+    r = EVM(code, b"", address=bytes.fromhex("cc" * 20), caller=dep, host=h).run()
+    check("blobhash -> 0", r["ok"] and r["output"] == bytes(32))
+
+    # EVM 内 CREATE：父合约创建子合约并写回地址
+    child_runtime = b"\x00"
+    child_init = (bytes([0x60, len(child_runtime), 0x60, 0x0c, 0x60, 0x00, 0x39,
+                         0x60, len(child_runtime), 0x60, 0x00, 0xf3]) + child_runtime)
+    body = bytes([0x60, len(child_init), 0x60, 18, 0x60, 0x00, 0x39,
+                  0x60, len(child_init), 0x60, 0x00, 0x60, 0x00, 0xf0,
+                  0x60, 0x00, 0x55, 0x00])
+    factory_runtime = body + child_init
+    h, dep = new_host()
+    faddr, _ = deploy(h, dep, factory_runtime)
+    check("create: factory deployed", faddr is not None)
+    r = call(h, dep, faddr, b"")
+    check("create: child created", r["ok"] and h.get_storage(faddr, 0) != 0)
+    child = int(h.get_storage(faddr, 0)).to_bytes(20, "big")
+    check("create: child has code", h.get_code(child) == child_runtime)
+
     print()
     print("PASS %d, FAIL %d" % (PASS, FAIL))
     return 1 if FAIL else 0

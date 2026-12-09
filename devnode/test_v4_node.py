@@ -287,6 +287,69 @@ check("V19 交易签名可复算",
       ml_dsa.verify(pk_a, v4.tx_sig_payload(rec["tx"]), bytes.fromhex(rec["sig"]), CTX), True)
 check("V19 存储叶影响状态根", info2["storage"] != {}, True)
 
+print("== V20 PQVERIFY 与 EVM 内 CREATE ==")
+fund = chain2.prepare(chain2.did, did_a, 300 * S)
+fund_sig = ml_dsa.sign(chain2.sk, bytes.fromhex(fund["digest"]), CTX)
+check("V20 补钱", chain2.submit(fund["tx"], fund_sig.hex(), "")["ok"], True)
+
+
+def init_wrapper(runtime: bytes) -> bytes:
+    n = len(runtime)
+    return bytes([0x60, n, 0x60, 0x0c, 0x60, 0x00, 0x39,
+                  0x60, n, 0x60, 0x00, 0xf3]) + runtime
+
+
+def precompile_runner(addr_int, out_size):
+    code = b"\x36\x60\x00\x60\x00\x37"
+    code += bytes([0x60, out_size, 0x60, 0x00]) + b"\x36" + bytes([0x60, 0x00])
+    code += bytes([0x73]) + addr_int.to_bytes(20, "big") + b"\x5a\xfa\x50"
+    code += bytes([0x60, out_size, 0x60, 0x00, 0xf3])
+    return code
+
+
+def deploy_runtime(runtime, gas=200000):
+    nonce = chain2.state.nonce_of(did_trc.parse_did(did_a))
+    cdid = chain2.contract_did_of(did_a, nonce)
+    r = send_chain(tx_to(nonce, cdid, init_wrapper(runtime).hex(), gas))
+    return r, cdid
+
+
+r, verifier = deploy_runtime(precompile_runner(0x100, 32))
+check("V20 部署 PQVERIFY 调用器", r["ok"], True)
+
+digest = hashlib.sha256(b"TRC v4.4 PQVERIFY").digest()
+sig = ml_dsa.sign(sk_a, digest, CTX)
+id_a = did_trc.id32_of(pk_a)
+pq_input = (id_a + digest + len(sig).to_bytes(2, "big") + sig
+            + len(pk_a).to_bytes(2, "big") + pk_a)
+nonce = chain2.state.nonce_of(did_trc.parse_did(did_a))
+r = send_chain(tx_to(nonce, verifier, pq_input.hex(), 60000))
+txid = r["txid"]
+out = chain2.find_tx(txid)["output"]
+check("V20 PQVERIFY 通过", out, "00" * 31 + "01")
+
+bad_input = (id_a + hashlib.sha256(b"other").digest() + len(sig).to_bytes(2, "big") + sig
+             + len(pk_a).to_bytes(2, "big") + pk_a)
+nonce = chain2.state.nonce_of(did_trc.parse_did(did_a))
+r = send_chain(tx_to(nonce, verifier, bad_input.hex(), 60000))
+check("V20 PQVERIFY 摘要不符", chain2.find_tx(r["txid"])["output"], "00" * 32)
+
+child_runtime = b"\x00"
+child_init = init_wrapper(child_runtime)
+body = bytes([0x60, len(child_init), 0x60, 18, 0x60, 0x00, 0x39,
+              0x60, len(child_init), 0x60, 0x00, 0x60, 0x00, 0xf0,
+              0x60, 0x00, 0x55, 0x00])
+factory = body + child_init
+before = len(chain2.contracts_list())
+r, factory_did = deploy_runtime(factory)
+check("V20 部署工厂合约", r["ok"], True)
+nonce = chain2.state.nonce_of(did_trc.parse_did(did_a))
+r = send_chain(tx_to(nonce, factory_did, "", 60000))
+check("V20 EVM 内 CREATE", r["ok"], True)
+after = chain2.contracts_list()
+check("V20 子合约入册", len(after), before + 2)
+check("V20 子合约有代码", min(c["code_size"] for c in after), 1)
+
 srv.shutdown()
 srv.server_close()
 
