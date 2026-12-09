@@ -34,11 +34,17 @@
     refimpl/m0_ref.mjs                   JavaScript 第二实现，8 项向量 + 10 个检查点
     refimpl/m0_replay_checkpoints.json   重放检查点：test_m0_4.py 的产物，m0_ref.mjs 的输入
     refimpl/pq_vectors.json             ML-DSA-65 + DID 向量 + OpenSSL 基准（v4.4）
+    refimpl/ml_dsa.py                    ML-DSA-65（FIPS 204）：keygen / 确定性签名 / 验签
+    refimpl/did_trc.py                   did:trc：id32 派生、base58btc、DID 文档与解析
+    refimpl/trc_v4.py                    v4.4 规范编码：交易、区块头、签名域、状态叶
+    refimpl/trc_v4_state.py              v4.4 状态机：DID 账户、0x09 公钥叶、转账与手续费
+    refimpl/test_v4.py                   v4.4 自检，51 项
 
     python refimpl/gen_vectors.py    # 重新生成向量，结果应与已提交的一致
     python refimpl/test_m0.py        # 期望 22 PASS
     python refimpl/test_m0_4.py      # 期望 20 PASS
     node   refimpl/m0_ref.mjs        # 期望 8 + 10 PASS
+    python refimpl/test_v4.py        # 期望 51 PASS（v4.4）
 
 三个全绿，说明编码、状态树、执行三处没有分歧。
 
@@ -47,6 +53,19 @@
 若 `python` 不在 PATH（Windows 常见，会落到 Microsoft Store 别名并返回 9009），用解释器全路径跑同一条命令。
 
 **一条纪律**：向量是判据，代码不是。重新生成后 `docs/m0_vectors.json` 应当零差异；真出现差异，先怀疑实现，不要改向量。
+
+## v4.4（DID + ML-DSA-65）
+
+v4.4 是硬分叉：账户标识从 20 字节地址改成 `id32`/`did:trc`，签名从 secp256k1 改成 ML-DSA-65，区块 `version = 2`。参考层已按规范落地：
+
+- `ml_dsa.py`：FIPS 204 ML-DSA-65，纯 Python。与 `refimpl/pq_vectors.json` **逐字节一致**——同一个 32 字节种子派生出同一个 1952 字节公钥，确定性签名（rnd = 0^32，ctx = `TRC-v1`）与向量完全相同；验签同时能验证向量与自签结果。
+- `did_trc.py`：`id32 = SHA-256("TRC:DID:" ‖ pubkey)`、multibase base58btc、DID 文档、解析与错误码。
+- `trc_v4.py`：交易/区块头规范编码、四个签名域、状态叶（0x01 / 0x09）与空根 `EMPTY[256]`。
+- `trc_v4_state.py`：DID 账户状态机——首用携带公钥写 0x09 叶，之后可省略；nonce、余额、手续费（1,450 gas × 690,000,000,000,000）按 §7.9 执行。
+
+字段宽度沿用 v1 冻结表（`TRC-M0-规格` §2.2）：`chain_id u32`、`nonce u64`、`amount u128`、`gas_limit u64`、`gas_price u64`、`data u32`；v4.4 只把地址换成带 u16 长度前缀的 DID。纯 Python 的 ML-DSA 只用于参考与自检（验签约 8 ms），生产节点应换 C 实现（OpenSSL 4.x，43 µs）。
+
+还没做：`devnode` 的 `version = 2` 链（创世、出块、RPC、DID 解析接口）与旧链迁移桥。
 
 ## 本地节点
 
@@ -107,7 +126,7 @@ python contracts/test_gc.py       # 四期业务自检（54 项）
 ## 当前进度
 
 - M0：编码与状态树冻结，向量已定，参考实现与三套自检可复现（22 / 20 / 8+10）。
-- v4.4：签名改 ML-DSA-65，账户标识改 `did:trc`（DID）；新增 §3.9 示例、§8.8 迁移、§10.1 优化；网络层规范保留在 §4.13 / §E2.4。实现另行推进；向量见 `refimpl/pq_vectors.json`。
+- v4.4：签名改 ML-DSA-65，账户标识改 `did:trc`（DID）；新增 §3.9 示例、§8.8 迁移、§10.1 优化；网络层规范保留在 §4.13 / §E2.4。参考层已实现并自检（`refimpl/test_v4.py` 51 项全绿，ML-DSA-65 逐字节对上 `pq_vectors.json`）；devnode 的 v2 链与迁移桥未写。
 - M1-lite：单节点可跑（创世、转账、出块、RPC）；抽签仍按 N=1 退化；网络层实现未开始。
 - M4-lite：合约层落地。devnode EVM 补上跨合约调用、合约账户余额、区块时间与回滚；GC 合约（GC份额 / GC股本 / GC分润）编译、部署、对账、四期自检与 RPC 冒烟全绿。
 - 未做：多节点抽签、网络层实现、把区块时间写进区块头、证明确认界面。
