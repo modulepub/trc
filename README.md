@@ -82,6 +82,8 @@ v4.4 是硬分叉：账户标识从 20 字节地址改成 `id32`/`did:trc`，签
 
 给地址打币：`python devnode/fund.py <地址> <TRC>`
 
+**本机若 `python` 返回 9009（Microsoft Store 占位符），换用可用的解释器全路径。** v4.4 节点自带 `devnode/run_v4.ps1` 会自动找。
+
 RPC 是 JSON：`POST /rpc`，`{"method":"status"|"blocks"|"block"|"tx"|"txs"|"account"|"prepare"|"submit"|"check_sig"|"contracts"|"contract"|"time"|"advance_time"|"mine","params":{…}}`。
 `advance_time` 只给开发用：推进合约区块时间，跑质押解锁与投票期限。
 
@@ -96,11 +98,14 @@ Rust 版节点（`node/`）尚未入库；当前只有 Python devnode。
     devnode/chain_v4.py       v4.4 单节点链：创世、DID 交易、出块、状态根
     devnode/server_v4.py      HTTP：/（浏览页）、/health、POST /rpc、GET /did/{did}
     devnode/ui_v4.html        只读浏览页：概览、区块、交易、DID 解析
+    devnode/run_v4.ps1        启动脚本：自动找一个可用的 Python 3（避开 Store 占位符）
     devnode/fund_v4.py        用验证者种子给 DID 打币；--new-wallet 生成钱包
     devnode/test_v4_node.py   节点自检，56 项
 
 ```powershell
 python devnode/server_v4.py                 # 127.0.0.1:8790，首次生成 genesis-v4-key.json / genesis-v4.json
+# 若 python 返回 9009（Microsoft Store 占位符），用启动脚本，它会自己找解释器：
+powershell -ExecutionPolicy Bypass -File devnode\run_v4.ps1
 python devnode/fund_v4.py --new-wallet      # 输出 seed / 公钥 / DID
 python devnode/fund_v4.py <did> 100         # 给 DID 打 100 TRC（自动出块）
 python devnode/test_v4_node.py              # 期望 56 PASS
