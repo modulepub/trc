@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import type { BlockSummary, ChainStatus, TxSummary } from '@/pages/node/model'
+import GuardianHero from '@/pages/node/components/GuardianHero.vue'
 import { nodeBase, rpc } from '@/pages/node/api'
-import { openBlock, openMenu, openTx } from '@/pages/node/nav'
+import { DOCS_WHITEPAPER, openBlock, openExternal, openMenu, openTx } from '@/pages/node/nav'
 import { usePoll } from '@/pages/node/poll'
 import { addressText, copyText, errorMessage, formatCount, formatTrc, shortText, txStatus } from '@/pages/node/text'
 
@@ -9,8 +10,8 @@ definePage({
   layout: 'node',
   style: {
     navigationStyle: 'custom',
-    navigationBarTitleText: '概览',
-    backgroundColor: '#0b0e13',
+    navigationBarTitleText: '首页',
+    backgroundColor: '#05080f',
   },
 })
 
@@ -63,16 +64,96 @@ function feeHint() {
     return '—'
   return `${(coefficient / 1e14).toFixed(1)}×10^14`
 }
+
+
 </script>
 
 <template>
-  <view>
-    <view class="nb-title">
-      概览
+  <view class="home-page">
+    <view class="home-hero">
+      <GuardianHero />
+      <view class="home-hero-copy">
+        <view class="home-eyebrow">
+          <text class="home-pulse" />
+          TIME-RIVER CONSENSUS / SENTINEL V4.4
+        </view>
+        <view class="home-title">
+          时间长河
+          <text class="home-title-grad">自有守护</text>
+        </view>
+        <view class="home-lead">
+          TRC 以 <text class="home-strong">ML-DSA-65 后量子签名</text> 与
+          <text class="home-strong">did:trc</text> 身份，把每一笔交易锚定进不可回滚的时间。
+          交易根、状态根、身份表根逐块提交，守护由密码学与可复算的状态完成，而不是信任。
+        </view>
+        <view class="home-chips">
+          <text class="home-chip">ML-DSA-65</text>
+          <text class="home-chip">NIST FIPS 204</text>
+          <text class="home-chip">DID:TRC</text>
+          <text class="home-chip">WEB3 NATIVE</text>
+        </view>
+        <view class="home-actions">
+          <view class="home-btn primary" @click="openMenu('/pages/node/blocks/index')">
+            浏览时间账本 <text class="home-arrow">↗</text>
+          </view>
+          <view class="home-btn ghost" @click="openExternal(DOCS_WHITEPAPER)">
+            白皮书 <text class="home-arrow">↗</text>
+          </view>
+        </view>
+      </view>
+
+      <view class="home-hud">
+        <view class="home-hud-head">
+          <text>SENTINEL / 01</text>
+          <text class="home-hud-live">GUARDING</text>
+        </view>
+        <view class="home-hud-name">
+          时间长河守护者
+        </view>
+        <view class="home-hud-desc">
+          POST-QUANTUM ANCHOR · DID NATIVE
+        </view>
+        <view class="home-hud-grid">
+          <view class="home-hud-stat">
+            <text>CHAIN HEIGHT</text>
+            <text class="home-hud-value">{{ status?.height ?? '—' }}</text>
+          </view>
+          <view class="home-hud-stat">
+            <text>DID ACCOUNTS</text>
+            <text class="home-hud-value">{{ status?.dids ?? status?.accounts ?? '—' }}</text>
+          </view>
+          <view class="home-hud-stat">
+            <text>CONTRACTS</text>
+            <text class="home-hud-value">{{ status?.contracts ?? '—' }}</text>
+          </view>
+          <view class="home-hud-stat">
+            <text>CONSENSUS</text>
+            <text class="home-hud-value">v{{ status?.version ?? 2 }}</text>
+          </view>
+        </view>
+        <view class="home-hud-line">
+          <text>STATE ROOT</text>
+          <text class="home-hud-root">{{ shortText(status?.state_root || '', 16) || '—' }}</text>
+        </view>
+        <view class="home-hud-meter">
+          <view />
+        </view>
+      </view>
+
+      <view class="home-hero-foot">
+        <text>不可回滚的时间</text>
+        <text>ML-DSA-65 · 1952 B PUBLIC KEY</text>
+        <text>THREE.JS SENTINEL</text>
+      </view>
     </view>
-    <view class="nb-sub">
-      节点 {{ nodeBase }}
+
+    <view class="home-node-line">
+      <text class="home-node-dot" />
+      <text class="nb-sub">连接节点</text>
+      <text class="nb-mono nb-muted">{{ nodeBase }}</text>
+      <text class="home-node-live">实时 · 3s</text>
     </view>
+
     <view v-if="errorText" class="nb-error">
       {{ errorText }}
     </view>
@@ -81,7 +162,80 @@ function feeHint() {
     </view>
 
     <template v-if="status">
-      <view class="nb-stats">
+      <view class="home-feature-grid">
+        <view class="home-feature">
+          <view class="home-feature-top">
+            <text>01</text><text>POST-QUANTUM</text>
+          </view>
+          <view class="home-feature-title">
+            后量子签名
+          </view>
+          <view class="home-feature-body">
+            交易与守护者背书均由 ML-DSA-65 签名，遵循 NIST FIPS 204；公钥 1,952 B，签名 3,309 B。
+          </view>
+          <view class="home-feature-foot">
+            ML-DSA-65 · FIPS 204
+          </view>
+        </view>
+        <view class="home-feature">
+          <view class="home-feature-top">
+            <text>02</text><text>DID IDENTITY</text>
+          </view>
+          <view class="home-feature-title">
+            DID 身份
+          </view>
+          <view class="home-feature-body">
+            账户以 did:trc 标识，id32 = SHA-256("TRC:DID:" ‖ pubkey)；首笔交易把公钥写入 0x09 叶。
+          </view>
+          <view class="home-feature-foot">
+            did:trc · DID METHOD
+          </view>
+        </view>
+        <view class="home-feature">
+          <view class="home-feature-top">
+            <text>03</text><text>STATE COMMITMENT</text>
+          </view>
+          <view class="home-feature-title">
+            时间不可回滚
+          </view>
+          <view class="home-feature-body">
+            每个区块提交交易根、状态根与身份表根；状态可从叶到根逐项复算，不依赖任何信任假设。
+          </view>
+          <view class="home-feature-foot">
+            TX_ROOT · STATE_ROOT · REGISTRY_ROOT
+          </view>
+        </view>
+        <view class="home-feature">
+          <view class="home-feature-top">
+            <text>04</text><text>WEB3 NATIVE</text>
+          </view>
+          <view class="home-feature-title">
+            Web3 原生
+          </view>
+          <view class="home-feature-body">
+            JSON RPC 读写、DID Resolution 返回 application/did+ld+json，EVM 合约以 PQVERIFY 验签。
+          </view>
+          <view class="home-feature-foot">
+            JSON RPC · DID RESOLUTION
+          </view>
+        </view>
+      </view>
+
+      <view class="home-section-head">
+        <view>
+          <view class="nb-kicker">
+            LIVE TELEMETRY
+          </view>
+          <view class="home-section-title">
+            实时概览
+          </view>
+        </view>
+        <text class="nb-chip">
+          STATE ROOT {{ shortText(status.state_root || '', 18) }}
+        </text>
+      </view>
+
+      <view class="nb-stats home-stats">
         <view class="nb-stat">
           <view class="nb-stat-k">
             当前高度
@@ -106,13 +260,13 @@ function feeHint() {
         </view>
         <view class="nb-stat">
           <view class="nb-stat-k">
-            内存池
+            合约数
           </view>
           <view class="nb-stat-v">
-            {{ status.mempool }}
+            {{ status.contracts ?? 0 }}
           </view>
           <view class="nb-stat-s">
-            待打包交易
+            已部署代码
           </view>
         </view>
         <view class="nb-stat">

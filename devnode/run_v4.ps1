@@ -62,5 +62,5 @@ if ($DataDir) { $argList += @("--data-dir", $DataDir) }
 if ($NoAutoMine) { $argList += "--no-auto-mine" }
 
 Write-Host "使用解释器：$py" -ForegroundColor DarkGray
-Write-Host "打开浏览页：http://127.0.0.1:$Port/" -ForegroundColor DarkGray
+Write-Host "RPC：http://127.0.0.1:$Port/rpc    前端：cd uniapp-trc && pnpm dev:h5（9110）" -ForegroundColor DarkGray
 & $py @argList

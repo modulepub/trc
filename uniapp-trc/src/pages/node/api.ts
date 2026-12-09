@@ -77,6 +77,12 @@ export function rpc<T>(method: string, params: Record<string, unknown> = {}) {
   })
 }
 
+/** 合约代码 / 源码 / artifact 的下载地址：直接指向节点，避免 H5 路由与下载路径混用 */
+export function nodeAssetUrl(path: string) {
+  const clean = path.startsWith('/') ? path : `/${path}`
+  return `${nodeBase.value}${clean}`
+}
+
 export async function switchNode(url: string) {
   const base = url.trim().replace(/\/+$/, '')
   if (!/^https?:\/\//i.test(base))

@@ -218,17 +218,18 @@ export default defineConfig(({ command, mode }) => {
             }
           : {}),
         '/rpc': {
-          target: env.VITE_TRC_NODE_BASE || 'http://127.0.0.1:8787',
+          target: env.VITE_TRC_NODE_BASE || 'http://127.0.0.1:8790',
           changeOrigin: true,
         },
         '/health': {
-          target: env.VITE_TRC_NODE_BASE || 'http://127.0.0.1:8787',
+          target: env.VITE_TRC_NODE_BASE || 'http://127.0.0.1:8790',
           changeOrigin: true,
         },
         '/eth': {
-          target: env.VITE_TRC_NODE_BASE || 'http://127.0.0.1:8787',
+          target: env.VITE_TRC_NODE_BASE || 'http://127.0.0.1:8790',
           changeOrigin: true,
         },
+
       },
     },
     esbuild: {

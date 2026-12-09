@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { activeKey, MINE_PATH, NODE_MENUS, openMenu } from '@/pages/node/nav'
+import { activeKey, DOCS_WHITEPAPER, GIT_REPO, MINE_PATH, NODE_MENUS, openExternal, openMenu } from '@/pages/node/nav'
 import { shortText } from '@/pages/node/text'
 import { autoConnect, connectWallet, disconnectWallet, hasWalletProvider, wallet } from '@/pages/node/wallet'
 import '@/pages/node/node.scss'
@@ -27,6 +27,10 @@ onMounted(() => {
 
 function toggleMenu() {
   menuOpen.value = !menuOpen.value
+}
+
+function back() {
+  uni.navigateBack()
 }
 
 function onConnect() {
@@ -59,11 +63,13 @@ function providerTag() {
   <view class="nb-app">
     <view class="nb-top" :style="{ paddingTop: `${inset}px` }">
       <view class="nb-bar">
-        <view v-if="canBack" class="nb-back" @click="uni.navigateBack()">
+        <view v-if="canBack" class="nb-back" @click="back">
           返回
         </view>
         <view class="nb-brand" @click="openMenu('/pages/node/index')">
-          <view class="nb-dot" />
+          <view class="nb-brand-mark">
+            <view class="nb-dot" />
+          </view>
           <text class="nb-brand-name">TRC 时间长河</text>
         </view>
         <view class="nb-nav">
@@ -75,6 +81,14 @@ function providerTag() {
             @click="openMenu(item.path)"
           >
             {{ item.label }}
+          </view>
+        </view>
+        <view class="nb-tools">
+          <view class="nb-tool" @click="openExternal(DOCS_WHITEPAPER)">
+            文档 <text>↗</text>
+          </view>
+          <view class="nb-tool" @click="openExternal(GIT_REPO)">
+            Git <text>↗</text>
           </view>
         </view>
         <view class="nb-wallet">

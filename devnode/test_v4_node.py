@@ -160,7 +160,7 @@ check("V15 RPC 打币", res["ok"], True)
 check("V15 打币后余额", rpc(port, "account", {"q": did_c})["balance"], str(7 * S))
 check("V15 RPC 未知方法", rpc(port, "nope")["error"], "unknown method: nope")
 
-print("== V16 创世参数 / 验证者 / 验签 / 浏览页 ==")
+print("== V16 创世参数 / 验证者 / 验签 / 接口 ==")
 import hashlib
 
 params = rpc(port, "params")
@@ -191,11 +191,7 @@ check("V16 创世文件参数", gdoc["params"]["crypto_suite"], "ML-DSA-65")
 check("V16 创世文件分配", len(gdoc["alloc"]), 1)
 
 code, body = http_get(port, "/")
-check("V16 浏览页状态码", code, 200)
-check("V16 浏览页内容", b"TRC" in body and b"v4.4" in body, True)
-check("V16 项目地址链接", b"https://github.com/modulepub/trc" in body, True)
-check("V16 文档入口 module.pub", b"https://module.pub" in body, True)
-check("V16 后量子说明", b"ML-DSA-65" in body and b"NIST FIPS 204" in body, True)
+check("V16 自带浏览页已移除", code, 404)
 check("V16 /status", json.loads(http_get(port, "/status")[1])["version"], 2)
 
 print("== V17 分页与账户历史 ==")

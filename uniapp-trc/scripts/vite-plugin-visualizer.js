@@ -16,6 +16,18 @@ export function visualizerReport(options = {}) {
   const { filename = REPORT_FILE } = options
   const reportFile = path.resolve(process.cwd(), filename)
 
+  /** @type {import('vite').Plugin} */
+  const reportUrlPlugin = {
+    name: 'tg:visualizer-report-url',
+    apply: 'build',
+    closeBundle() {
+      // 延迟一拍，等 vite / uni 自己的构建日志输出完，保证报告地址位于控制台底部
+      setTimeout(() => {
+        console.log(`\n📦 打包分析报告：${pathToFileURL(reportFile).href}\n`)
+      }, 0)
+    },
+  }
+
   return [
     visualizer({
       filename,
@@ -23,16 +35,7 @@ export function visualizerReport(options = {}) {
       gzipSize: true,
       brotliSize: true,
     }),
-    {
-      name: 'tg:visualizer-report-url',
-      apply: 'build',
-      closeBundle() {
-        // 延迟一拍，等 vite / uni 自己的构建日志输出完，保证报告地址位于控制台底部
-        setTimeout(() => {
-          console.log(`\n📦 打包分析报告：${pathToFileURL(reportFile).href}\n`)
-        }, 0)
-      },
-    },
+    reportUrlPlugin,
   ]
 }
 

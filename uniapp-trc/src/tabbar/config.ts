@@ -29,13 +29,13 @@ export const nativeTabbarList: NativeTabBarItem[] = [
     iconPath: 'static/logo.svg',
     selectedIconPath: 'static/logo.svg',
     pagePath: 'pages/node/index',
-    text: '概览',
+    text: '首页',
   },
 ]
 
 export const customTabbarList: CustomTabBarItem[] = [
   {
-    text: '概览',
+    text: '首页',
     pagePath: 'pages/node/index',
     iconType: 'unocss',
     icon: 'i-carbon-dashboard',

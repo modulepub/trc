@@ -6,6 +6,9 @@ export interface ChainStatus {
   accounts: number | string
   mempool: number | string
   coefficient: number | string
+  version?: number | string
+  dids?: number | string
+  contracts?: number | string
   address?: string
   can_endorse?: boolean
   endorse_reason?: string
@@ -79,9 +82,29 @@ export interface TxDetail {
 }
 
 export interface ContractRow {
-  address: string
-  code_size: number | string
-  slots: number | string
+  did: string
+  name?: string
+  root_name?: string
+  verified?: boolean
+  verified_by?: string
+  source?: string
+  artifact?: string
+  deployer?: string
+  created?: number | string
+  code_size?: number | string
+  code_hash?: string
+  balance?: string | number
+  /** v1 节点兼容字段 */
+  address?: string
+  slots?: number | string
+}
+
+export interface ContractDetail extends ContractRow {
+  error?: string
+  id32?: string
+  code?: string
+  nonce?: number | string
+  storage?: Record<string, string>
 }
 
 export interface SignPrep {

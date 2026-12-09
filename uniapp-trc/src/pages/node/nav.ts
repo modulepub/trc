@@ -1,5 +1,5 @@
 export const NODE_MENUS = [
-  { key: 'overview', label: '概览', path: '/pages/node/index' },
+  { key: 'overview', label: '首页', path: '/pages/node/index' },
   { key: 'blocks', label: '区块', path: '/pages/node/blocks/index' },
   { key: 'txs', label: '交易', path: '/pages/node/txs/index' },
   { key: 'account', label: '账户', path: '/pages/node/account/index' },
@@ -9,6 +9,24 @@ export const NODE_MENUS = [
 ] as const
 
 export const MINE_PATH = '/pages/node/mine/index'
+
+/** 文档站的白皮书章节；GitHub 仓库地址 */
+export const DOCS_WHITEPAPER = 'https://module.pub/blockchain/trc/#第二部分-白皮书-time-river-consensus'
+export const GIT_REPO = 'https://github.com/modulepub/trc'
+
+export function openExternal(url: string) {
+  // #ifdef H5
+  window.open(url, '_blank', 'noopener')
+  // #endif
+  // #ifndef H5
+  uni.setClipboardData({
+    data: url,
+    success() {
+      uni.showToast({ title: '链接已复制', icon: 'none' })
+    },
+  })
+  // #endif
+}
 
 export type NodeMenuKey = typeof NODE_MENUS[number]['key'] | 'mine'
 
@@ -20,6 +38,7 @@ const ACTIVE: Record<string, NodeMenuKey> = {
   '/pages/node/tx/index': 'txs',
   '/pages/node/account/index': 'account',
   '/pages/node/contracts/index': 'contracts',
+  '/pages/node/contract/index': 'contracts',
   '/pages/node/transfer/index': 'transfer',
   '/pages/node/console/index': 'console',
   '/pages/node/mine/index': 'mine',
@@ -55,4 +74,8 @@ export function openTx(q: string) {
 
 export function openAccount(q: string) {
   uni.navigateTo({ url: `/pages/node/account/index?q=${encodeURIComponent(q)}` })
+}
+
+export function openContract(q: string) {
+  uni.navigateTo({ url: `/pages/node/contract/index?q=${encodeURIComponent(q)}` })
 }

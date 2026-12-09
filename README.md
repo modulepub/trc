@@ -65,7 +65,7 @@ v4.4 是硬分叉：账户标识从 20 字节地址改成 `id32`/`did:trc`，签
 
 字段宽度沿用 v1 冻结表（`TRC-M0-规格` §2.2）：`chain_id u32`、`nonce u64`、`amount u128`、`gas_limit u64`、`gas_price u64`、`data u32`；v4.4 只把地址换成带 u16 长度前缀的 DID。纯 Python 的 ML-DSA 只用于参考与自检（验签约 8 ms），生产节点应换 C 实现（OpenSSL 4.x，43 µs）。
 
-还没做：多节点抽签与网络层、把 DID 接进 uniapp 浏览器前端。**不做旧链迁移**：仓库里没有需要迁移的旧链，v4.4 直接按新链起（§8.8 的迁移桥不实现）。
+还没做：多节点抽签与网络层。uniapp 浏览器前端（`uniapp-trc/`）已接 v4.4 节点（默认 `8790`），首页 Three.js 守护者只在 H5 加载，App / 小程序用 CSS 静态守护符文。**不做旧链迁移**：仓库里没有需要迁移的旧链，v4.4 直接按新链起（§8.8 的迁移桥不实现）。
 
 ## 本地节点
 
@@ -91,17 +91,16 @@ RPC 是 JSON：`POST /rpc`，`{"method":"status"|"blocks"|"block"|"tx"|"txs"|"ac
 
 Rust 版节点（`node/`）尚未入库；当前只有 Python devnode。
 
-本目录只放区块链源码。前端不放在这里。
+`devnode/` 是节点与 RPC；uni-app 浏览器前端在 `uniapp-trc/`。节点不再自带 HTML 浏览页。
 
 ## v4.4 节点（version = 2，端口 8790）
 
     devnode/chain_v4.py       v4.4 单节点链：创世、DID 交易、出块、状态根
-    devnode/server_v4.py      HTTP：/（浏览页）、/health、POST /rpc、GET /did/{did}
-    devnode/ui_v4.html        浏览页：概览 / 区块 / 交易 / 账户 / 验证者 / DID 解析（hash 路由）
+    devnode/server_v4.py      HTTP：/health、POST /rpc、GET /did/{did}、合约代码下载
     devnode/run_v4.ps1        启动脚本：自动找一个可用的 Python 3（避开 Store 占位符）
     devnode/fund_v4.py        用验证者种子给 DID 打币；--new-wallet 生成钱包
     devnode/demo_contract_v4.py  部署并调用一个合约（可接 solc artifact），打印 gas 与存储
-    devnode/test_v4_node.py   节点自检，96 项
+    devnode/test_v4_node.py   节点自检，92 项
 
 ```powershell
 python devnode/server_v4.py                 # 127.0.0.1:8790，首次生成 genesis-v4-key.json / genesis-v4.json
@@ -109,16 +108,17 @@ python devnode/server_v4.py                 # 127.0.0.1:8790，首次生成 gene
 powershell -ExecutionPolicy Bypass -File devnode\run_v4.ps1
 python devnode/fund_v4.py --new-wallet      # 输出 seed / 公钥 / DID
 python devnode/fund_v4.py <did> 100         # 给 DID 打 100 TRC（自动出块）
-python devnode/test_v4_node.py              # 期望 96 PASS
+python devnode/test_v4_node.py              # 期望 92 PASS
 python devnode/test_evm.py                  # EVM 指令/预编译自检，期望 26 PASS
 python devnode/demo_contract_v4.py          # 部署/调用内置 SSTORE 合约
 python devnode/demo_contract_v4.py --artifact build/Counter.json   # solc 编的合约
 ```
 
-浏览器打开 <http://127.0.0.1:8790/> 是节点自带浏览页，页面与 v1 浏览器一一对应：`#/` 概览、`#/blocks` 区块列表、`#/block?q=` 区块详情、`#/txs` 交易列表、`#/tx?q=` 交易详情、`#/account?q=` 账户（余额 / nonce / 公钥 / 交易历史 / DID 文档）、`#/validators` 验证者与创世参数、`#/contracts` 合约列表、`#/contract?q=` 合约详情（代码、存储）、`#/did?q=` DID 解析。搜索框收 DID / id32 / 区块高度或哈希 / 交易哈希；`/?q=<DID>` 可直接带查询。页脚标注「基于后量子算法 ML-DSA-65（NIST FIPS 204），符合 Web3 规范」、项目地址（GitHub）与文档入口（module.pub）；顶栏也有文档与 GitHub 图标。
+浏览器前端是 `uniapp-trc/`（uni-app + Vue 3）：`cd uniapp-trc && pnpm dev:h5` → <http://127.0.0.1:9110>，默认连 `http://127.0.0.1:8790`。首页是「时间长河守护者」Three.js 首屏（仅 H5，App / 小程序用 CSS 静态守护符文），下方是实时概览；顶栏有文档与 Git 入口，首页「白皮书」直接跳到 module.pub 的《时间长河共识算法》白皮书章节（`/blockchain/trc/#第二部分-白皮书-time-river-consensus`）；合约页显示经过运行时核对的根名字，未登记合约默认折叠，并支持下载 runtime / 源码 / artifact。节点 `8790` 只提供 `/rpc`、`/health`、`/did/{did}` 与 `/contract/{did}/code|source|artifact`，`GET /` 返回 404。
 
 - RPC：`status`、`blocks`、`block`、`tx`、`txs`、`account`、`did`、`params`、`validators`、`check_sig`、`contracts`、`contract`、`prepare`、`submit`、`mine`；`account` 的 `q` 收 DID 或 id32，返回余额、nonce、公钥与交易历史；`blocks` / `txs` 支持 `limit` + `offset` 分页并返回 `total`。
 - `GET /did/{did}` 返回 `application/did+ld+json`；公钥只在首笔交易后写入 0x09 叶，之前解析为 `notFound`。
+- `GET /contract/{did}/code` 下载 runtime 原始字节；`/source` 下载 Solidity 源码（仅 build 产物可核对时）；`/artifact` 下载 ABI、bytecode、runtime 与 immutableReferences 的 JSON。
 - 创世表落在 `genesis-v4.json`：`alloc`、`validators`、`params`（`crypto_suite` / `did_method` / 费率 / 上限）与 `genesis_hash`，由 `params` RPC 原样返回。
 - 节点以 slot 0 背书者身份给交易补 `guardian_sig`，手续费记给出块验证者；空 mempool 不出块。
 - 状态落 `devnode/chain-v4.json`，验证者种子落 `devnode/genesis-v4-key.json`，创世表落 `devnode/genesis-v4.json`，三者都在 `.gitignore` 里。
@@ -131,7 +131,8 @@ python devnode/demo_contract_v4.py --artifact build/Counter.json   # solc 编的
 - EVM 别名：`evm_alias = SHA-256("TRC:EVM:" ‖ did)[-20:]`，只用于 `msg.sender`、日志与 EVM 存储，不是链上账户。
 - 状态：运行时代码哈希写进 0x01 账户叶的 `code_hash`，合约存储写 0x02 叶（`id32 ‖ slot32`），所以 `state_root` 覆盖合约状态。
 - 计费：部署 `64,000 + gas`、调用 `21,000 + gas`，手续费 = `gas_used × 690,000,000,000,000`；revert 不写状态，但 gas 照扣、nonce 照增。
-- 限制：`ecrecover` 禁用（返回 0）；`PQVERIFY` 已实现；EVM 内 `CREATE`/`CREATE2` 支持；合约名称登记（0x08）仍未做；bn256（0x06–0x08）与 KZG（0x0A）预编译未实现。
+- 限制：`ecrecover` 禁用（返回 0）；`PQVERIFY` 已实现；EVM 内 `CREATE`/`CREATE2` 支持；**链上**合约名称登记（0x08）仍未做，uniapp 合约页的根名字来自本地 build 产物与部署记录的运行时核对，不是共识层名称索引；bn256（0x06–0x08）与 KZG（0x0A）预编译未实现。
+- 合约浏览：列表按 runtime（忽略 immutable 槽位与编译器 metadata）与 `contracts/build/*.json` 逐字节核对，展示 artifact 的 `contractName`；未核对上的合约标记为未登记，默认折叠、不借用名字。列表与详情都可下载 runtime `.bin`，详情还可下载 `.sol` 源码与 artifact `.json`（含 ABI、bytecode、immutableReferences）。
 - 指令集：EVM Shanghai + Cancun 常用集合（含 `PUSH0`、`TLOAD`/`TSTORE`、`MCOPY`、`BLOBHASH`/`BLOBBASEFEE`），CALL / CALLCODE / DELEGATECALL / STATICCALL / CREATE / CREATE2 / SELFDESTRUCT / LOG0–4 齐全；预编译 0x01–0x05、0x09 与 0x100（PQVERIFY）。
 - gas 口径：沿用 TRC 自己的计数（见 `devnode/evm.py` 顶部），不是以太坊黄皮书 gas 表；`ecrecover` 按 §3.9 禁用。
 - 验证是真的：`demo_contract_v4.py --artifact` 可以部署 solc 0.8.26 编译出来的 Counter，`set(7)` / `add(5)` 后存储槽从 7 变 12；`test_v4_node.py` 的 V19 还会重算 `state_root`、`block_hash`、`code_hash` 与交易签名，确认头里提交的是真实状态。
@@ -172,8 +173,8 @@ python contracts/test_gc.py       # 四期业务自检（54 项）
 ## 当前进度
 
 - M0：编码与状态树冻结，向量已定，参考实现与三套自检可复现（22 / 20 / 8+10）。
-- v4.4：签名改 ML-DSA-65，账户标识改 `did:trc`（DID）；新增 §3.9 示例、§8.8 迁移、§10.1 优化；网络层规范保留在 §4.13 / §E2.4。参考层、单节点（含浏览页）与受限 EVM 合约已实现（`test_v4.py` 51 项、`test_v4_node.py` 96 项、`test_evm.py` 26 项全绿，ML-DSA-65 逐字节对上 `pq_vectors.json`）；v4.4 是新链，不做迁移。
+- v4.4：签名改 ML-DSA-65，账户标识改 `did:trc`（DID）；新增 §3.9 示例、§8.8 迁移、§10.1 优化；网络层规范保留在 §4.13 / §E2.4。参考层、单节点 RPC 与受限 EVM 合约已实现（`test_v4.py` 51 项、`test_v4_node.py` 92 项、`test_evm.py` 26 项全绿，ML-DSA-65 逐字节对上 `pq_vectors.json`）；v4.4 是新链，不做迁移。
 - M1-lite：单节点可跑（创世、转账、出块、RPC）；抽签仍按 N=1 退化；网络层实现未开始。
 - M4-lite：合约层落地。devnode EVM 补上跨合约调用、合约账户余额、区块时间与回滚；GC 合约（GC份额 / GC股本 / GC分润）编译、部署、对账、四期自检与 RPC 冒烟全绿。
-- 未做：多节点抽签、网络层实现、把区块时间写进区块头、证明确认界面；v4.4 合约侧的 `PQVERIFY` 预编译、EVM 内 `CREATE`、合约名称登记（0x08）。
+- 未做：多节点抽签、网络层实现、把区块时间写进区块头、证明确认界面；v4.4 合约侧只剩链上 0x08 名称索引；`uniapp-trc` 已有首页 3D 守护、合约根名字与代码下载。
 - M1 起：待启动。前置决策见 v4.4 §12。
